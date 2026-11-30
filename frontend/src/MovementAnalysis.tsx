@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, BarChart3, ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
 import { api } from "./api";
 import type { Movement, MovementAnalysisRow } from "./types";
@@ -170,7 +170,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
             <tbody>
               {visibleResults.map((row) => {
                 const expanded=expandedSymbols.has(row.symbol);
-                return <React.Fragment key={row.symbol}>
+                return <Fragment key={row.symbol}>
                   <tr><td className="movement-symbol">
                     <button className="movement-expand" aria-expanded={expanded}
                       aria-label={`${expanded?"Hide":"Show"} movement history for ${row.symbol}`}
@@ -188,7 +188,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
                       ?<div className="movement-history-list">{row.movementHistory.map((movement,index)=><MovementDetails key={movement.id} movement={movement} index={index}/>)}</div>
                       :<p className="movement-history-empty">No movement has reached the selected threshold yet.</p>}
                   </div></td></tr>}
-                </React.Fragment>;
+                </Fragment>;
               })}
               {visibleResults.length === 0 && <tr><td colSpan={6} className="movement-no-results">No rows match the current filters.</td></tr>}
             </tbody>
