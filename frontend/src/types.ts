@@ -44,3 +44,26 @@ export interface MovementAnalysisRow {
 export interface MovementAnalysisResponse {
   thresholdPercent: number; datasetJobId: string; results: MovementAnalysisRow[];
 }
+
+export interface PredictionSymbolRange {
+  symbol: string;
+  startTime: string;
+  endTime: string;
+}
+export interface PredictionOptions {
+  timeframe: Timeframe;
+  symbols: PredictionSymbolRange[];
+}
+export interface PredictionResult {
+  symbol: string;
+  startTime: string;
+  endTime: string;
+  candleCount: number;
+  lastAveragePrice: number;
+  sumDifference: number;
+}
+export interface PredictionResponse {
+  datasetJobId: string;
+  timeframe: Timeframe;
+  result: PredictionResult;
+}
