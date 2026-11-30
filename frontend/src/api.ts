@@ -1,4 +1,4 @@
-import type { CollectionJob, DatasetSummary, ExchangeId, MovementAnalysisResponse, Timeframe } from "./types";
+import type { CollectionJob, DatasetSummary, ExchangeId, MovementAnalysisResponse, PredictionOptions, PredictionResponse, Timeframe } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -39,6 +39,9 @@ export const api = {
     request<{ accepted: boolean; job: CollectionJob }>(
       `/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" }
     ),
+  getPredictionOptions: () => request<PredictionOptions>("/api/analysis/prediction/options"),
+  calculatePrediction: (input: { symbol: string; startTime: string; endTime: string }) =>
+    request<PredictionResponse>("/api/analysis/prediction", { method: "POST", body: JSON.stringify(input) }),
   calculateMovements: (thresholdPercent: number) => request<MovementAnalysisResponse>(
     "/api/analysis/movements", { method: "POST", body: JSON.stringify({ thresholdPercent }) }
   ),
