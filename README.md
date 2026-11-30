@@ -81,3 +81,11 @@ Symbols, jobs, and the active dataset are memory-only and are cleared on backend
 
 The same analysis engine is used for either selected exchange. Analysis runs in the backend and does not modify the collected dataset. No order execution is implemented.
 \nMovement records also include `minLow` and `maxHigh`, the minimum candle low and maximum candle high across the movement interval (start candle through the final pivot candle; for ongoing movements, through the latest available candle). The reversal-confirmation candle is excluded from a completed movement range.\n
+
+## Prediction analysis
+- The Prediction section uses the active in-memory dataset and lists symbols that contain valid candle data. The symbol field supports typing to filter the available symbols.
+- Prediction currently requires a dataset collected with the **1 hour** timeframe so each input observation represents one hourly candle.
+- Choose a start and end time within the selected symbol's available candle range. The bounds are based on the actual first and last candle timestamps for that symbol.
+- For each hourly candle in the inclusive selected range, calculate its midpoint as `(high + low) / 2`. Subtract the final candle's midpoint from every midpoint and sum the differences: `Σ(midpoint[i] - midpoint[last])`.
+- The calculation runs in the separate `backend/src/services/prediction.ts` service and does not modify the dataset.
+- API: `GET /api/analysis/prediction/options` and `POST /api/analysis/prediction` (body: `symbol`, `startTime`, `endTime`).
