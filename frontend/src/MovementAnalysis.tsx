@@ -28,7 +28,9 @@ function MovementDetails({movement,index}:{movement:Movement;index:number}){
   </div>
   <div className="movement-history-metrics">
    <div><span>Start</span><strong>{formatValue(movement.startPrice)}</strong><small>{formatDateTime(movement.startedAt)}</small></div>
-   <div><span>End</span><strong>{movement.endPrice===null?"—":formatValue(movement.endPrice)}</strong><small>{movement.endedAt===null?"Not confirmed yet":formatDateTime(movement.endedAt)}</small></div>\n   <div><span>Minimum low</span><strong>{formatValue(movement.minLow)}</strong><small>Lowest candle low</small></div>\n   <div><span>Maximum high</span><strong>{formatValue(movement.maxHigh)}</strong><small>Highest candle high</small></div>
+   <div><span>End</span><strong>{movement.endPrice===null?"—":formatValue(movement.endPrice)}</strong><small>{movement.endedAt===null?"Not confirmed yet":formatDateTime(movement.endedAt)}</small></div>
+   <div><span>Minimum low</span><strong>{formatValue(movement.minLow)}</strong><small>Lowest candle low</small></div>
+   <div><span>Maximum high</span><strong>{formatValue(movement.maxHigh)}</strong><small>Highest candle high</small></div>
    <div><span>Change</span><strong>{movement.changePercent===null?"—":`${movement.changePercent>0?"+":""}${formatValue(movement.changePercent)}%`}</strong><small>Duration: {formatDuration(movement.durationMs)}</small></div>
   </div>
   {movement.confirmedAt!==null&&<p className="movement-confirmation">Reversal confirmed: {formatDateTime(movement.confirmedAt)}</p>}
