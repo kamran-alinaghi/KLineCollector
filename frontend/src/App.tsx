@@ -8,6 +8,7 @@ import { api, type FuturesSymbol } from "./api";
 import type { CollectionJob, DatasetSummary, ExchangeId, Timeframe } from "./types";
 import { EXCHANGES, TIMEFRAMES_BY_EXCHANGE } from "./types";
 import MovementAnalysis from "./MovementAnalysis";
+import PredictionAnalysis from "./PredictionAnalysis";
 
 type Notice = { kind: "success" | "error" | "info"; message: string };
 const localDateTime = (date: Date) => {
@@ -347,6 +348,7 @@ export default function App() {
       </section>
 
       <MovementAnalysis key={activeDataset?.jobId ?? "no-active-dataset"} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
+      <PredictionAnalysis key={activeDataset?.jobId ?? "no-active-dataset"} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
 
       <footer className="footer"><span>KLineCollector</span><span>Market data only · No order execution in this phase</span></footer>
     </main>
