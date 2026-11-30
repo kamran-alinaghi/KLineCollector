@@ -9,6 +9,7 @@ import {
 } from "./services/dataset.js";
 import type { CollectionRequest, ExchangeId, FuturesSymbol, Timeframe } from "./types.js";
 import { analyzeDatasetMovements } from "./services/movement-analysis.js";
+import { calculatePrediction, getPredictionSymbolRanges } from "./services/prediction.js";
 
 const activeSymbolsByExchange = new Map<ExchangeId, FuturesSymbol[]>();
 const DEFAULT_EXCHANGE: ExchangeId = "kraken";
@@ -150,6 +151,38 @@ export async function buildApp(): Promise<FastifyInstance> {
       };
     } catch (error) {
       return sendError(reply, error, "Unable to calculate price movements.", 400);
+    }
+  });
+
+  app.get("/api/analysis/prediction/options", async (_request, reply) => {
+    const dataset = getActiveDataset();
+    if (!dataset) return reply.code(409).send({ error: "Load or collect a dataset before running prediction analysis." });
+    return {
+      timeframe: dataset.timeframe,
+      symbols: getPredictionSymbolRanges(dataset)
+    };
+  });
+
+  app.post<{ Body: { symbol?: unknown; startTime?: unknown; endTime?: unknown } }>("/api/analysis/prediction", async (request, reply) => {
+    const dataset = getActiveDataset();
+    if (!dataset) return reply.code(409).send({ error: "Load or collect a dataset before running prediction analysis." });
+    const { symbol, startTime, endTime } = request.body ?? {};
+    if (typeof symbol !== "string" || !symbol.trim() || typeof startTime !== "string" || typeof endTime !== "string") {
+      return reply.code(400).send({ error: "Symbol, start time, and end time are required." });
+    }
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start.getTime() >= end.getTime()) {
+      return reply.code(400).send({ error: "Choose a valid range with start time earlier than end time." });
+    }
+    try {
+      return {
+        datasetJobId: dataset.jobId,
+        timeframe: dataset.timeframe,
+        result: calculatePrediction(dataset, symbol.trim(), start.getTime(), end.getTime())
+      };
+    } catch (error) {
+      return sendError(reply, error, "Unable to calculate prediction.", 400);
     }
   });
 
