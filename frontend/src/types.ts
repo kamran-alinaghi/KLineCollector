@@ -35,7 +35,7 @@ export interface DatasetSummary {
 export interface Movement {
   id:string; direction:"up"|"down"; status:"completed"|"ongoing";
   startedAt:number; endedAt:number|null; confirmedAt:number|null;
-  startPrice:number; endPrice:number|null; changePercent:number|null; durationMs:number|null;
+  startPrice:number; endPrice:number|null; minLow:number; maxHigh:number; changePercent:number|null; durationMs:number|null;
 }
 export interface MovementAnalysisRow {
   symbol:string; movements:number; lastPrice:number|null; multiplier:number;

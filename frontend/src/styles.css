@@ -172,3 +172,4 @@ h1{font:700 31px "Space Grotesk",sans-serif;letter-spacing:-1.1px;margin:9px 0 6
 @media(max-width:600px){.movement-history{padding:13px 10px}.movement-history-heading{align-items:flex-start;flex-direction:column;gap:4px}
 .movement-history-metrics{grid-template-columns:1fr;gap:9px}.movement-history-metrics>div{grid-template-columns:65px 1fr;align-items:baseline}
 .movement-history-metrics small{grid-column:2}.movement-history-topline{flex-wrap:wrap}}
+\n.movement-history-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}\n@media(max-width:850px){.movement-history-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}\n@media(max-width:600px){.movement-history-metrics{grid-template-columns:1fr}}\n

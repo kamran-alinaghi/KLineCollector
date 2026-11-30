@@ -15,13 +15,13 @@ test("records pivot time separately from reversal confirmation time",()=>{
   const [m]=calculateMovementHistory(candles([100,103,120,112,108],10_000),10);
   assert.equal(m.direction,"up");assert.equal(m.status,"completed");assert.equal(m.startedAt,10_000);
   assert.equal(m.endedAt,130_000);assert.equal(m.confirmedAt,250_000);assert.equal(m.startPrice,100);
-  assert.equal(m.endPrice,120);assert.equal(m.changePercent,20);assert.equal(m.durationMs,120_000);
+  assert.equal(m.endPrice,120);assert.equal(m.minLow,100);assert.equal(m.maxHigh,120);assert.equal(m.changePercent,20);assert.equal(m.durationMs,120_000);
 });
 test("records downward movements and leaves the latest leg ongoing",()=>{
   const h=calculateMovementHistory(candles([100,90,80,90],5_000),10);
   assert.equal(h.length,2);assert.equal(h[0].direction,"down");assert.equal(h[0].status,"completed");
   assert.equal(h[0].startedAt,5_000);assert.equal(h[0].endedAt,125_000);assert.equal(h[0].confirmedAt,185_000);
-  assert.equal(h[0].changePercent,-20);assert.equal(h[1].direction,"up");assert.equal(h[1].status,"ongoing");
+  assert.equal(h[0].changePercent,-20);assert.equal(h[0].minLow,80);assert.equal(h[0].maxHigh,100);assert.equal(h[1].minLow,80);assert.equal(h[1].maxHigh,90);assert.equal(h[1].direction,"up");assert.equal(h[1].status,"ongoing");
   assert.equal(h[1].startedAt,125_000);assert.equal(h[1].endedAt,null);assert.equal(h[1].confirmedAt,null);
   assert.equal(h[1].endPrice,null);assert.equal(h[1].durationMs,null);
 });
@@ -39,4 +39,25 @@ test("calculates average volume, result, and movement history",()=>{
   const [row]=analyzeDatasetMovements(dataset,5);
   assert.equal(row.averageVolume,20);assert.equal(row.lastPrice,110);assert.equal(row.result,110*0.001*20);
   assert.equal(row.movements,row.movementHistory.length);
+});
+
+test("captures candle lows and highs across a movement without including later confirmation candles", () => {
+  const data = candles([100, 110, 120, 115, 108], 20_000).map((candle, index) => ({
+    ...candle,
+    low: [96, 105, 114, 110, 102][index],
+    high: [100, 110, 120, 115, 108][index]
+  }));
+  const [movement] = calculateMovementHistory(data, 10);
+  assert.equal(movement.minLow, 96);
+  assert.equal(movement.maxHigh, 120);
+});
+
+test("uses all available candles for the range of an ongoing movement", () => {
+  const data = candles([100, 115, 120, 118], 30_000).map((candle, index) => ({
+    ...candle, low: [97, 109, 116, 105][index]
+  }));
+  const [movement] = calculateMovementHistory(data, 10);
+  assert.equal(movement.status, "ongoing");
+  assert.equal(movement.minLow, 97);
+  assert.equal(movement.maxHigh, 120);
 });

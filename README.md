@@ -80,3 +80,4 @@ Symbols, jobs, and the active dataset are memory-only and are cleared on backend
 - Support independent per-column filters; numeric columns accept exact values and `>`, `>=`, `<`, `<=` comparisons. All columns are sortable.
 
 The same analysis engine is used for either selected exchange. Analysis runs in the backend and does not modify the collected dataset. No order execution is implemented.
+\nMovement records also include `minLow` and `maxHigh`, the minimum candle low and maximum candle high across the movement interval (start candle through the final pivot candle; for ongoing movements, through the latest available candle). The reversal-confirmation candle is excluded from a completed movement range.\n
