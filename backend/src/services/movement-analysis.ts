@@ -26,8 +26,10 @@ export function calculateMovementHistory(klines: KLine[], thresholdPercent: numb
     const end = endIndex === null ? null : candles[endIndex];
     const rangeEndIndex = endIndex ?? candles.length - 1;
     const movementCandles = candles.slice(startIndex, rangeEndIndex + 1);
-    const minLow = Math.min(...movementCandles.map(c => c.low));
-    const maxHigh = Math.max(...movementCandles.map(c => c.high));
+    const { minLow, maxHigh } = movementCandles.reduce((range, candle) => ({
+      minLow: Math.min(range.minLow, candle.low),
+      maxHigh: Math.max(range.maxHigh, candle.high)
+    }), { minLow: Number.POSITIVE_INFINITY, maxHigh: Number.NEGATIVE_INFINITY });
     return {
       id: `${way}-${start.timestamp}-${end?.timestamp ?? "ongoing"}`,
       direction: way,
