@@ -148,3 +148,27 @@ h1{font:700 31px "Space Grotesk",sans-serif;letter-spacing:-1.1px;margin:9px 0 6
 @media(max-width:600px){.movement-results-meta{align-items:flex-start}.movement-column-filter{min-width:110px}}
 
 .exchange-field{margin-bottom:13px}
+
+
+/* Expandable movement history */
+.movement-expand{display:inline-flex;align-items:center;gap:7px;padding:0;border:0;background:transparent;color:#2d4565;font-size:12px;font-weight:700}
+.movement-expand svg{color:#8191a5;flex:none}
+.movement-history-row:hover{background:#fff!important}.movement-history-row>td{padding:0!important;background:#f8fafd}
+.movement-history{padding:16px 18px 18px;border-top:1px solid #e7edf5}
+.movement-history-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;color:#354963;font-size:11px}
+.movement-history-heading span{color:#8794a6;font-size:10px}.movement-history-list{display:grid;gap:9px}
+.movement-history-card{padding:12px 13px;border:1px solid #e4eaf2;border-left:3px solid #8797ad;border-radius:8px;background:#fff}
+.movement-history-card.up{border-left-color:#26966c}.movement-history-card.down{border-left-color:#c65b5b}
+.movement-history-card.ongoing{background:#fffdf8}.movement-history-topline{display:flex;align-items:center;gap:8px;margin-bottom:11px;color:#354963;font-size:11px}
+.movement-direction-pill,.movement-status-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border-radius:20px;font-size:9px;font-weight:700}
+.movement-direction-pill.up{background:#e8f6ef;color:#21835c}.movement-direction-pill.down{background:#fff0ef;color:#b34b49}
+.movement-status-pill.completed{background:#edf2f7;color:#68788d}.movement-status-pill.ongoing{background:#fff3df;color:#a16c23}
+.movement-history-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.movement-history-metrics>div{display:grid;gap:3px;min-width:0}.movement-history-metrics span{color:#8b97a8;font-size:9px;font-weight:600}
+.movement-history-metrics strong{color:#30445f;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.movement-history-metrics small{color:#8794a6;font-size:9px;line-height:1.4}
+.movement-confirmation{margin:10px 0 0;padding-top:8px;border-top:1px solid #eef1f5;color:#8a744f;font-size:9px}
+.movement-history-empty{margin:0;color:#8c98a8;font-size:10px}
+@media(max-width:600px){.movement-history{padding:13px 10px}.movement-history-heading{align-items:flex-start;flex-direction:column;gap:4px}
+.movement-history-metrics{grid-template-columns:1fr;gap:9px}.movement-history-metrics>div{grid-template-columns:65px 1fr;align-items:baseline}
+.movement-history-metrics small{grid-column:2}.movement-history-topline{flex-wrap:wrap}}

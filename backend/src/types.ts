@@ -33,9 +33,14 @@ export interface DatasetFileSummary {
 export interface CollectionRequest {
   exchange: ExchangeId; timeframe: Timeframe; startTime: string; endTime: string;
 }
+export interface Movement {
+  id:string; direction:"up"|"down"; status:"completed"|"ongoing";
+  startedAt:number; endedAt:number|null; confirmedAt:number|null;
+  startPrice:number; endPrice:number|null; changePercent:number|null; durationMs:number|null;
+}
 export interface MovementAnalysisRow {
-  symbol: string; movements: number; lastPrice: number | null;
-  multiplier: number; averageVolume: number; result: number | null;
+  symbol:string; movements:number; lastPrice:number|null; multiplier:number;
+  averageVolume:number; result:number|null; movementHistory:Movement[];
 }
 export interface MovementAnalysisResponse {
   thresholdPercent: number; datasetJobId: string; results: MovementAnalysisRow[];

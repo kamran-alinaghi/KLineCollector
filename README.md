@@ -73,7 +73,10 @@ Symbols, jobs, and the active dataset are memory-only and are cleared on backend
 - Count directional legs when price advances by the threshold from a local low or reverses by the threshold from a local high; extensions in the same direction remain one movement.
 - Calculate average volume as the arithmetic mean of all candle `volume` values for that symbol.
 - Calculate the final result as `lastPrice * multiplier * averageVolume`, where `lastPrice` is the most recent candle's high.
-- Show symbol, movement count, last price, multiplier, average volume, and result in the table.
+- Return movement history for each symbol, including direction, status, start timestamp/price, final extreme timestamp/price, percentage change, and duration.
+- For completed movements, record `endedAt` (the candle containing the final high/low) and `confirmedAt` (the later candle that reaches the reversal threshold). The latest threshold-qualified leg remains ongoing until a reversal confirms it.
+- Candle timestamps identify the candle containing the high; the algorithm does not infer the exact intr candle time.
+- Show symbol, movement count, last price, multiplier, average volume, and result in the table. Expand a symbol row to inspect its movement history.
 - Support independent per-column filters; numeric columns accept exact values and `>`, `>=`, `<`, `<=` comparisons. All columns are sortable.
 
 The same analysis engine is used for either selected exchange. Analysis runs in the backend and does not modify the collected dataset. No order execution is implemented.

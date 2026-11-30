@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, BarChart3, LoaderCircle } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, BarChart3, ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
 import { api } from "./api";
-import type { MovementAnalysisRow } from "./types";
+import type { Movement, MovementAnalysisRow } from "./types";
 
 type ColumnKey = "symbol" | "movements" | "lastPrice" | "multiplier" | "averageVolume" | "result";
 type SortDirection = "asc" | "desc";
@@ -14,6 +14,26 @@ const formatValue = (value: number | null) => value === null
   ? "—"
   : new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 }).format(value);
 const formatCount = (value: number) => new Intl.NumberFormat().format(value);
+const formatDateTime=(timestamp:number)=>new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(timestamp));
+const formatDuration=(ms:number|null)=>{
+  if(ms===null)return "In progress";
+  const total=Math.floor(ms/60_000),days=Math.floor(total/1440),hours=Math.floor((total%1440)/60),minutes=total%60;
+  return [days?`${days}d`:"",hours?`${hours}h`:"",`${minutes}m`].filter(Boolean).join(" ");
+};
+function MovementDetails({movement,index}:{movement:Movement;index:number}){
+ return <article className={`movement-history-card ${movement.direction} ${movement.status}`}>
+  <div className="movement-history-topline"><strong>Movement {index+1}</strong>
+   <span className={`movement-direction-pill ${movement.direction}`}>{movement.direction==="up"?<ArrowUp size={13}/>:<ArrowDown size={13}/>} {movement.direction==="up"?"Upward":"Downward"}</span>
+   <span className={`movement-status-pill ${movement.status}`}>{movement.status==="completed"?"Completed":"Ongoing"}</span>
+  </div>
+  <div className="movement-history-metrics">
+   <div><span>Start</span><strong>{formatValue(movement.startPrice)}</strong><small>{formatDateTime(movement.startedAt)}</small></div>
+   <div><span>End</span><strong>{movement.endPrice===null?"—":formatValue(movement.endPrice)}</strong><small>{movement.endedAt===null?"Not confirmed yet":formatDateTime(movement.endedAt)}</small></div>
+   <div><span>Change</span><strong>{movement.changePercent===null?"—":`${movement.changePercent>0?"+":""}${formatValue(movement.changePercent)}%`}</strong><small>Duration: {formatDuration(movement.durationMs)}</small></div>
+  </div>
+  {movement.confirmedAt!==null&&<p className="movement-confirmation">Reversal confirmed: {formatDateTime(movement.confirmedAt)}</p>}
+ </article>;
+}
 const columns: { key: ColumnKey; label: string; numeric: boolean; placeholder: string }[] = [
   { key: "symbol", label: "Symbol", numeric: false, placeholder: "Contains…" },
   { key: "movements", label: "Number of movements", numeric: true, placeholder: "e.g. >= 5" },
@@ -51,6 +71,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [calculating, setCalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expandedSymbols,setExpandedSymbols]=useState<Set<string>>(()=>new Set());
 
   const visibleResults = useMemo(() => {
     if (!results) return [];
@@ -86,6 +107,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
       setFilters(EMPTY_FILTERS);
       setSortKey("movements");
       setSortDirection("desc");
+      setExpandedSymbols(new Set());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to calculate movements.");
     } finally {
@@ -117,7 +139,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
           {calculating ? "Calculating…" : "Calculate movements"}
         </button>
       </div>
-      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Average volume is the arithmetic mean of all candle volume values in the active dataset. Result = last price × multiplier × average volume.</p>
+      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Each movement records its start, final extreme, and later reversal confirmation. Times use your local timezone. Average volume is the arithmetic mean of all candle volume values in the active dataset. Result = last price × multiplier × average volume.</p>
       {!hasActiveDataset && <p className="empty-copy movement-empty">Collect or load a dataset before running analysis.</p>}
       {error && <div className="error-message">{error}</div>}
       {results && <>
@@ -146,14 +168,28 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
               ))}</tr>
             </thead>
             <tbody>
-              {visibleResults.map((row) => <tr key={row.symbol}>
-                <td className="movement-symbol">{row.symbol}</td>
-                <td className="numeric">{formatCount(row.movements)}</td>
-                <td className="numeric">{formatValue(row.lastPrice)}</td>
-                <td className="numeric">{formatValue(row.multiplier)}</td>
-                <td className="numeric">{formatValue(row.averageVolume)}</td>
-                <td className="numeric">{formatValue(row.result)}</td>
-              </tr>)}
+              {visibleResults.map((row) => {
+                const expanded=expandedSymbols.has(row.symbol);
+                return <React.Fragment key={row.symbol}>
+                  <tr><td className="movement-symbol">
+                    <button className="movement-expand" aria-expanded={expanded}
+                      aria-label={`${expanded?"Hide":"Show"} movement history for ${row.symbol}`}
+                      onClick={()=>setExpandedSymbols(current=>{const next=new Set(current);if(next.has(row.symbol))next.delete(row.symbol);else next.add(row.symbol);return next;})}>
+                      {expanded?<ChevronUp size={14}/>:<ChevronDown size={14}/>} {row.symbol}
+                    </button>
+                  </td>
+                  <td className="numeric">{formatCount(row.movements)}</td><td className="numeric">{formatValue(row.lastPrice)}</td>
+                  <td className="numeric">{formatValue(row.multiplier)}</td><td className="numeric">{formatValue(row.averageVolume)}</td>
+                  <td className="numeric">{formatValue(row.result)}</td></tr>
+                  {expanded&&<tr className="movement-history-row"><td colSpan={6}><div className="movement-history">
+                    <div className="movement-history-heading"><strong>{row.symbol} movement history</strong>
+                      <span>{row.movementHistory.length} movements · {appliedThreshold}% reversal threshold</span></div>
+                    {row.movementHistory.length
+                      ?<div className="movement-history-list">{row.movementHistory.map((movement,index)=><MovementDetails key={movement.id} movement={movement} index={index}/>)}</div>
+                      :<p className="movement-history-empty">No movement has reached the selected threshold yet.</p>}
+                  </div></td></tr>}
+                </React.Fragment>;
+              })}
               {visibleResults.length === 0 && <tr><td colSpan={6} className="movement-no-results">No rows match the current filters.</td></tr>}
             </tbody>
           </table>
