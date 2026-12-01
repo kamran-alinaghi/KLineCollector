@@ -11,11 +11,13 @@ import MovementAnalysis from "./MovementAnalysis";
 import PredictionAnalysis from "./PredictionAnalysis";
 
 type Notice = { kind: "success" | "error" | "info"; message: string };
-const localDateTime = (date: Date) => {
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-};
-const formatDate = (value: string) => new Date(value).toLocaleString();
+const utcDateTime = (date: Date) => date.toISOString().slice(0, 16);
+const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+  timeZoneName: "short"
+}).format(new Date(value));
 const number = (value: number) => new Intl.NumberFormat().format(value);
 
 export default function App() {
@@ -23,8 +25,8 @@ export default function App() {
   const [symbols, setSymbols] = useState<FuturesSymbol[]>([]);
   const [symbolsLoading, setSymbolsLoading] = useState(false);
   const [timeframe, setTimeframe] = useState<Timeframe>("1hour");
-  const [startTime, setStartTime] = useState(() => localDateTime(new Date(Date.now() - 24 * 60 * 60 * 1000)));
-  const [endTime, setEndTime] = useState(() => localDateTime(new Date()));
+  const [startTime, setStartTime] = useState(() => utcDateTime(new Date(Date.now() - 24 * 60 * 60 * 1000)));
+  const [endTime, setEndTime] = useState(() => utcDateTime(new Date()));
   const [job, setJob] = useState<CollectionJob | null>(null);
   const [starting, setStarting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -111,8 +113,8 @@ export default function App() {
       notify({ kind: "error", message: "Choose both a start and end date." });
       return;
     }
-    const start = new Date(startTime);
-    const end = new Date(endTime);
+    const start = new Date(`${startTime}:00Z`);
+    const end = new Date(`${endTime}:00Z`);
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
       notify({ kind: "error", message: "The start date must be earlier than the end date." });
       return;
@@ -270,8 +272,8 @@ export default function App() {
                 {TIMEFRAMES_BY_EXCHANGE[exchange].map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}
               </select>
             </label>
-            <label className="field"><span>Start date &amp; time</span><input type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} disabled={collectionRunning} /></label>
-            <label className="field"><span>End date &amp; time</span><input type="datetime-local" value={endTime} onChange={(event) => setEndTime(event.target.value)} disabled={collectionRunning} /></label>
+            <label className="field"><span>Start date &amp; time (UTC)</span><input type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} disabled={collectionRunning} /></label>
+            <label className="field"><span>End date &amp; time (UTC)</span><input type="datetime-local" value={endTime} onChange={(event) => setEndTime(event.target.value)} disabled={collectionRunning} /></label>
           </div>
           <div className="collection-note"><Clock3 size={15} /> KLine requests are throttled by the backend configuration.</div>
           <button className="button button-dark full-width" onClick={startCollection} disabled={starting || collectionRunning || symbols.length === 0}>
