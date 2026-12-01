@@ -36,9 +36,9 @@ export function calculatePrediction(
   startTimestamp: number,
   endTimestamp: number
 ): PredictionResult {
-  if (dataset.timeframe !== "1hour") {
-    throw new Error("Prediction requires a dataset collected with the 1 hour timeframe.");
-  }
+  // if (dataset.timeframe !== "1hour") {
+  //   throw new Error("Prediction requires a dataset collected with the 1 hour timeframe.");
+  // }
   if (!Number.isFinite(startTimestamp) || !Number.isFinite(endTimestamp) || startTimestamp >= endTimestamp) {
     throw new Error("Start time must be earlier than end time.");
   }
@@ -59,7 +59,7 @@ export function calculatePrediction(
 
   const averages = candles.map((candle) => (candle.high + candle.low) / 2);
   const lastAveragePrice = averages[averages.length - 1];
-  const sumDifference = averages.reduce((sum, average) => sum + (average - lastAveragePrice), 0);
+  const sumDifference = averages.reduce((sum, average) => sum + (average - lastAveragePrice), 0) / lastAveragePrice;
 
   return {
     symbol,

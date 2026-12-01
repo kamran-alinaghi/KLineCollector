@@ -91,7 +91,7 @@ export default function PredictionAnalysis({ hasActiveDataset, disabled }: Props
       </div>
       {!hasActiveDataset ? <p className="empty-copy">Load or collect a dataset before running prediction analysis.</p> :
         loadingOptions ? <div className="prediction-loading"><LoaderCircle className="spin" size={17} /> Loading symbols and available time ranges…</div> :
-        options && options.timeframe !== "1hour" ? <div className="error-message">Prediction requires a dataset collected with the 1 hour timeframe. The active dataset uses {options.timeframe}.</div> :
+        // options && options.timeframe !== "1hour" ? <div className="error-message">Prediction requires a dataset collected with the 1 hour timeframe. The active dataset uses {options.timeframe}.</div> :
         options && options.symbols.length === 0 ? <p className="empty-copy">The active dataset does not contain any symbols with candle data.</p> :
         <>
           <div className="prediction-controls">
