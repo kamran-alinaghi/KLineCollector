@@ -5,13 +5,14 @@ import type { PredictionOptions, PredictionResult } from "./types";
 
 interface Props { hasActiveDataset: boolean; disabled: boolean; }
 
-const toLocalDateTime = (value: string) => {
-  const date = new Date(value);
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-};
+const toUtcDateTime = (value: string) => new Date(value).toISOString().slice(0, 16);
 const formatValue = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 }).format(value);
-const formatDate = (value: string) => new Date(value).toLocaleString();
+const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+  timeZoneName: "short"
+}).format(new Date(value));
 
 export default function PredictionAnalysis({ hasActiveDataset, disabled }: Props) {
   const [options, setOptions] = useState<PredictionOptions | null>(null);
@@ -33,8 +34,8 @@ export default function PredictionAnalysis({ hasActiveDataset, disabled }: Props
       const first = response.symbols[0];
       if (first) {
         setSymbol(first.symbol);
-        setStartTime(toLocalDateTime(first.startTime));
-        setEndTime(toLocalDateTime(first.endTime));
+        setStartTime(toUtcDateTime(first.startTime));
+        setEndTime(toUtcDateTime(first.endTime));
       }
     }).catch((cause) => {
       if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load prediction options.");
@@ -47,8 +48,8 @@ export default function PredictionAnalysis({ hasActiveDataset, disabled }: Props
     setSymbol(value);
     const next = options?.symbols.find((item) => item.symbol === value);
     if (next) {
-      setStartTime(toLocalDateTime(next.startTime));
-      setEndTime(toLocalDateTime(next.endTime));
+      setStartTime(toUtcDateTime(next.startTime));
+      setEndTime(toUtcDateTime(next.endTime));
     }
     setResult(null);
     setError(null);
@@ -56,8 +57,8 @@ export default function PredictionAnalysis({ hasActiveDataset, disabled }: Props
 
   const calculate = async () => {
     if (!selected || !startTime || !endTime) return;
-    const start = new Date(startTime);
-    const end = new Date(endTime);
+    const start = new Date(`${startTime}:00Z`);
+    const end = new Date(`${endTime}:00Z`);
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
       setError("Choose a valid start and end time. Start must be earlier than end.");
       return;
@@ -95,18 +96,18 @@ export default function PredictionAnalysis({ hasActiveDataset, disabled }: Props
               <input list="prediction-symbol-options" value={symbol} onChange={(event) => chooseSymbol(event.target.value)} placeholder="Type to search symbols" disabled={disabled || !options} />
               <datalist id="prediction-symbol-options">{options?.symbols.map((item) => <option value={item.symbol} key={item.symbol} />)}</datalist>
             </label>
-            <label className="field"><span>Start date &amp; time</span>
-              <input type="datetime-local" value={startTime} min={selected ? toLocalDateTime(selected.startTime) : undefined} max={selected ? toLocalDateTime(selected.endTime) : undefined} onChange={(event) => setStartTime(event.target.value)} disabled={disabled || !selected} />
+            <label className="field"><span>Start date &amp; time (UTC)</span>
+              <input type="datetime-local" value={startTime} min={selected ? toUtcDateTime(selected.startTime) : undefined} max={selected ? toUtcDateTime(selected.endTime) : undefined} onChange={(event) => setStartTime(event.target.value)} disabled={disabled || !selected} />
             </label>
-            <label className="field"><span>End date &amp; time</span>
-              <input type="datetime-local" value={endTime} min={selected ? toLocalDateTime(selected.startTime) : undefined} max={selected ? toLocalDateTime(selected.endTime) : undefined} onChange={(event) => setEndTime(event.target.value)} disabled={disabled || !selected} />
+            <label className="field"><span>End date &amp; time (UTC)</span>
+              <input type="datetime-local" value={endTime} min={selected ? toUtcDateTime(selected.startTime) : undefined} max={selected ? toUtcDateTime(selected.endTime) : undefined} onChange={(event) => setEndTime(event.target.value)} disabled={disabled || !selected} />
             </label>
             <button className="button button-dark prediction-calculate" onClick={() => void calculate()} disabled={disabled || calculating || !selected || !startTime || !endTime}>
               {calculating ? <LoaderCircle className="spin" size={17} /> : <Calculator size={17} />}
               {calculating ? "Calculating…" : "Calculate"}
             </button>
           </div>
-          {selected && <p className="helper-text prediction-range"><Clock3 size={13} /> Available for this symbol: {formatDate(selected.startTime)} — {formatDate(selected.endTime)} (local time)</p>}
+          {selected && <p className="helper-text prediction-range"><Clock3 size={13} /> Available for this symbol: {formatDate(selected.startTime)} — {formatDate(selected.endTime)} (UTC)</p>}
           <p className="prediction-formula">For each hourly candle: midpoint = (high + low) / 2. Result = Σ(midpoint − final midpoint), using candles whose timestamps fall inside the selected range.</p>
           {error && <div className="error-message">{error}</div>}
           {result && <div className="prediction-result">
