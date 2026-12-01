@@ -8,8 +8,11 @@ interface Props { hasActiveDataset: boolean; disabled: boolean; }
 const toUtcDateTime = (value: string) => new Date(value).toISOString().slice(0, 16);
 const formatValue = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 }).format(value);
 const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
   timeZone: "UTC",
   timeZoneName: "short"
 }).format(new Date(value));
