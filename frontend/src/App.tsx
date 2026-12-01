@@ -347,8 +347,8 @@ export default function App() {
         </div>
       </section>
 
-      <MovementAnalysis key={activeDataset?.jobId ?? "no-active-dataset"} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
-      <PredictionAnalysis key={activeDataset?.jobId ?? "no-active-dataset"} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
+      <MovementAnalysis key={`movement-${activeDataset?.jobId ?? "no-active-dataset"}`} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
+      <PredictionAnalysis key={`prediction-${activeDataset?.jobId ?? "no-active-dataset"}`} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
 
       <footer className="footer"><span>KLineCollector</span><span>Market data only · No order execution in this phase</span></footer>
     </main>
