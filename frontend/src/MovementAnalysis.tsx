@@ -14,7 +14,7 @@ const formatValue = (value: number | null) => value === null
   ? "—"
   : new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 }).format(value);
 const formatCount = (value: number) => new Intl.NumberFormat().format(value);
-const formatDateTime=(timestamp:number)=>new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short",timeZone:"UTC",timeZoneName:"short"}).format(new Date(timestamp));
+const formatDateTime=(timestamp:number)=>new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"UTC",timeZoneName:"short"}).format(new Date(timestamp));
 const formatDuration=(ms:number|null)=>{
   if(ms===null)return "In progress";
   const total=Math.floor(ms/60_000),days=Math.floor(total/1440),hours=Math.floor((total%1440)/60),minutes=total%60;
@@ -141,7 +141,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
           {calculating ? "Calculating…" : "Calculate movements"}
         </button>
       </div>
-      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Each movement records its start, final extreme, and later reversal confirmation. Times use your local timezone. Average volume is the arithmetic mean of all candle volume values in the active dataset. Result = last price × multiplier × average volume.</p>
+      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Each movement records its start, final extreme, and later reversal confirmation. Times are displayed in UTC. Average volume is the arithmetic mean of all candle volume values in the active dataset. Result = last price × multiplier × average volume.</p>
       {!hasActiveDataset && <p className="empty-copy movement-empty">Collect or load a dataset before running analysis.</p>}
       {error && <div className="error-message">{error}</div>}
       {results && <>
