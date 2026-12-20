@@ -40,6 +40,8 @@ export interface Movement {
 export interface MovementAnalysisRow {
   symbol:string; movements:number; lastPrice:number|null; multiplier:number;
   averageVolume:number; result:number|null; prediction:number|null; movementHistory:Movement[];
+  fullThresholdHit:boolean; fullThresholdHitAt:number|null; fullThresholdHitPrice:number|null;
+  halfThresholdHit:boolean; halfThresholdHitAt:number|null; halfThresholdHitPrice:number|null;
 }
 export interface MovementAnalysisResponse {
   thresholdPercent: number; startTime: string; endTime: string; datasetJobId: string; results: MovementAnalysisRow[];
