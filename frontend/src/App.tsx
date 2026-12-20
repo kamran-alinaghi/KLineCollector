@@ -8,7 +8,6 @@ import { api, type FuturesSymbol } from "./api";
 import type { CollectionJob, DatasetSummary, ExchangeId, Timeframe } from "./types";
 import { EXCHANGES, TIMEFRAMES_BY_EXCHANGE } from "./types";
 import MovementAnalysis from "./MovementAnalysis";
-import PredictionAnalysis from "./PredictionAnalysis";
 
 type Notice = { kind: "success" | "error" | "info"; message: string };
 const utcDateTime = (date: Date) => date.toISOString().slice(0, 16);
@@ -351,8 +350,7 @@ export default function App() {
           </div>
         </div>
       </section>
-      <PredictionAnalysis key={`prediction-${activeDataset?.jobId ?? "no-active-dataset"}`} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
-      <MovementAnalysis key={`movement-${activeDataset?.jobId ?? "no-active-dataset"}`} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} />
+      <MovementAnalysis key={`movement-${activeDataset?.jobId ?? "no-active-dataset"}`} hasActiveDataset={!!activeDataset} disabled={collectionRunning || saving || !!loadingFile} datasetStartTime={activeDataset?.startTime} datasetEndTime={activeDataset?.endTime} />
       
 
       <footer className="footer"><span>KLineCollector</span><span>Market data only · No order execution in this phase</span></footer>
