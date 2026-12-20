@@ -42,8 +42,8 @@ export const api = {
   getPredictionOptions: () => request<PredictionOptions>("/api/analysis/prediction/options"),
   calculatePrediction: (input: { symbol: string; startTime: string; endTime: string }) =>
     request<PredictionResponse>("/api/analysis/prediction", { method: "POST", body: JSON.stringify(input) }),
-  calculateMovements: (thresholdPercent: number) => request<MovementAnalysisResponse>(
-    "/api/analysis/movements", { method: "POST", body: JSON.stringify({ thresholdPercent }) }
+  calculateMovements: (input: { thresholdPercent: number; startTime: string; endTime: string }) => request<MovementAnalysisResponse>(
+    "/api/analysis/movements", { method: "POST", body: JSON.stringify(input) }
   ),
   jobEventsUrl: (jobId: string) => `${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/events`
 };
