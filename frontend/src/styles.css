@@ -140,7 +140,17 @@ h1{font:700 31px "Space Grotesk",sans-serif;letter-spacing:-1.1px;margin:9px 0 6
 
 .movement-results-meta{align-items:center}
 .movement-clear-filters{border:0;background:transparent;color:#426b9e;font-size:10px;font-weight:700;padding:4px 0;cursor:pointer}
-.movement-table{min-width:1080px}
+.movement-table{min-width:0;table-layout:fixed}
+.movement-table th:nth-child(1),.movement-table td:nth-child(1){width:190px}
+.movement-table th:nth-child(2),.movement-table td:nth-child(2){width:76px}
+.movement-table th:nth-child(3),.movement-table td:nth-child(3){width:115px}
+.movement-table th:nth-child(4),.movement-table td:nth-child(4){width:105px}
+.movement-table th:nth-child(5),.movement-table td:nth-child(5){width:125px}
+.movement-table th:nth-child(6),.movement-table td:nth-child(6){width:125px}
+.movement-table th:nth-child(7),.movement-table td:nth-child(7){width:125px}
+.movement-table th:nth-child(2) .movement-sort,.movement-table th:nth-child(2) .movement-column-filter{min-width:0}
+.movement-table th:nth-child(2) .movement-sort{justify-content:flex-end}
+.movement-table th:nth-child(2) .movement-column-filter{width:100%;box-sizing:border-box}
 .movement-table th{vertical-align:top}
 .movement-column-filter{display:block;width:100%;min-width:100px;height:30px;margin-top:9px;padding:0 7px;border:1px solid #dfe5ed;border-radius:6px;background:#fff;color:#283851;font-size:10px;outline:none}
 .movement-column-filter:focus{border-color:#6b91c3;box-shadow:0 0 0 2px #eaf1fb}
