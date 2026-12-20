@@ -3,12 +3,12 @@ import { ArrowDown, ArrowUp, BarChart3, ChevronDown, ChevronUp, LoaderCircle } f
 import { api } from "./api";
 import type { Movement, MovementAnalysisRow } from "./types";
 
-type ColumnKey = "symbol" | "movements" | "lastPrice" | "multiplier" | "averageVolume" | "result" | "prediction";
+type ColumnKey = "symbol" | "movements" | "lastPrice" | "multiplier" | "averageVolume" | "result" | "prediction" | "fullThresholdHit" | "halfThresholdHit";
 type SortDirection = "asc" | "desc";
 type Filters = Record<ColumnKey, string>;
 
 const EMPTY_FILTERS: Filters = {
-  symbol: "", movements: "", lastPrice: "", multiplier: "", averageVolume: "", result: "", prediction: ""
+  symbol: "", movements: "", lastPrice: "", multiplier: "", averageVolume: "", result: "", prediction: "", fullThresholdHit: "", halfThresholdHit: ""
 };
 const formatValue = (value: number | null) => value === null
   ? "—"
@@ -43,7 +43,9 @@ const columns: { key: ColumnKey; label: string; numeric: boolean; placeholder: s
   { key: "multiplier", label: "Multiplier", numeric: true, placeholder: "e.g. = 0.001" },
   { key: "averageVolume", label: "Average volume", numeric: true, placeholder: "e.g. >= 1000" },
   { key: "result", label: "Result", numeric: true, placeholder: "e.g. > 10000" },
-  { key: "prediction", label: "Prediction", numeric: true, placeholder: "e.g. > 0.01" }
+  { key: "prediction", label: "Prediction", numeric: true, placeholder: "e.g. > 0.01" },
+  { key: "fullThresholdHit", label: "Full threshold hit", numeric: false, placeholder: "Yes or No" },
+  { key: "halfThresholdHit", label: "Half threshold hit", numeric: false, placeholder: "Yes or No" }
 ];
 
 interface Props { hasActiveDataset: boolean; disabled: boolean; datasetStartTime?: string; datasetEndTime?: string; }
@@ -86,7 +88,10 @@ export default function MovementAnalysis({ hasActiveDataset, disabled, datasetSt
       if (!row.symbol.toLowerCase().includes(filters.symbol.trim().toLowerCase())) return false;
       return columns.filter((column) => column.numeric).every((column) =>
         matchesNumericFilter(row[column.key] as number | null, filters[column.key])
-      );
+      ) && columns.filter((column) => column.key === "fullThresholdHit" || column.key === "halfThresholdHit").every((column) => {
+        const filter = filters[column.key].trim().toLowerCase();
+        return !filter || (filter === "yes" ? row[column.key] : filter === "no" ? !row[column.key] : false);
+      });
     }).sort((a, b) => {
       const left = a[sortKey];
       const right = b[sortKey];
@@ -151,7 +156,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled, datasetSt
           {calculating ? "Calculating…" : "Calculate movements"}
         </button>
       </div>
-      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Each movement records its start, final extreme, and later reversal confirmation. Times are displayed in UTC. Average volume and movement history use only candles inside the selected range. Prediction applies the midpoint-price formula to that same range. Result = last price × multiplier × average volume.</p>
+      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Each movement records its start, final extreme, and later reversal confirmation. Times are displayed in UTC. Average volume and movement history use only candles inside the selected range. Prediction applies the midpoint-price formula to that same range. The full and half threshold columns check subsequent candles after the selected end time, using the prediction direction and the last in-range candle's high/low as the reference. A target counts only when price moves strictly beyond it. Hover over Yes for the first hit time and price. Result = last price × multiplier × average volume.</p>
       {!hasActiveDataset && <p className="empty-copy movement-empty">Collect or load a dataset before running analysis.</p>}
       {error && <div className="error-message">{error}</div>}
       {results && <>
@@ -192,8 +197,10 @@ export default function MovementAnalysis({ hasActiveDataset, disabled, datasetSt
                   </td>
                   <td className="numeric">{formatCount(row.movements)}</td><td className="numeric">{formatValue(row.lastPrice)}</td>
                   <td className="numeric">{formatValue(row.multiplier)}</td><td className="numeric">{formatValue(row.averageVolume)}</td>
-                  <td className="numeric">{formatValue(row.result)}</td><td className="numeric">{formatValue(row.prediction)}</td></tr>
-                  {expanded&&<tr className="movement-history-row"><td colSpan={7}><div className="movement-history">
+                  <td className="numeric">{formatValue(row.result)}</td><td className="numeric">{formatValue(row.prediction)}</td>
+                  <td className="numeric" title={row.fullThresholdHit && row.fullThresholdHitAt !== null && row.fullThresholdHitPrice !== null ? `First hit: ${formatDateTime(row.fullThresholdHitAt)} · Price: ${formatValue(row.fullThresholdHitPrice)}` : undefined}>{row.fullThresholdHit ? "Yes" : "No"}</td>
+                  <td className="numeric" title={row.halfThresholdHit && row.halfThresholdHitAt !== null && row.halfThresholdHitPrice !== null ? `First hit: ${formatDateTime(row.halfThresholdHitAt)} · Price: ${formatValue(row.halfThresholdHitPrice)}` : undefined}>{row.halfThresholdHit ? "Yes" : "No"}</td></tr>
+                  {expanded&&<tr className="movement-history-row"><td colSpan={9}><div className="movement-history">
                     <div className="movement-history-heading"><strong>{row.symbol} movement history</strong>
                       <span>{row.movementHistory.length} movements · {appliedThreshold}% reversal threshold</span></div>
                     {row.movementHistory.length
@@ -202,7 +209,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled, datasetSt
                   </div></td></tr>}
                 </Fragment>;
               })}
-              {visibleResults.length === 0 && <tr><td colSpan={7} className="movement-no-results">No rows match the current filters.</td></tr>}
+              {visibleResults.length === 0 && <tr><td colSpan={9} className="movement-no-results">No rows match the current filters.</td></tr>}
             </tbody>
           </table>
         </div>
