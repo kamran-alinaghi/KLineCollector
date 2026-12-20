@@ -1,14 +1,14 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, BarChart3, ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
 import { api } from "./api";
 import type { Movement, MovementAnalysisRow } from "./types";
 
-type ColumnKey = "symbol" | "movements" | "lastPrice" | "multiplier" | "averageVolume" | "result";
+type ColumnKey = "symbol" | "movements" | "lastPrice" | "multiplier" | "averageVolume" | "result" | "prediction";
 type SortDirection = "asc" | "desc";
 type Filters = Record<ColumnKey, string>;
 
 const EMPTY_FILTERS: Filters = {
-  symbol: "", movements: "", lastPrice: "", multiplier: "", averageVolume: "", result: ""
+  symbol: "", movements: "", lastPrice: "", multiplier: "", averageVolume: "", result: "", prediction: ""
 };
 const formatValue = (value: number | null) => value === null
   ? "—"
@@ -42,10 +42,12 @@ const columns: { key: ColumnKey; label: string; numeric: boolean; placeholder: s
   { key: "lastPrice", label: "Last price", numeric: true, placeholder: "e.g. > 100" },
   { key: "multiplier", label: "Multiplier", numeric: true, placeholder: "e.g. = 0.001" },
   { key: "averageVolume", label: "Average volume", numeric: true, placeholder: "e.g. >= 1000" },
-  { key: "result", label: "Result", numeric: true, placeholder: "e.g. > 10000" }
+  { key: "result", label: "Result", numeric: true, placeholder: "e.g. > 10000" },
+  { key: "prediction", label: "Prediction", numeric: true, placeholder: "e.g. > 0.01" }
 ];
 
-interface Props { hasActiveDataset: boolean; disabled: boolean; }
+interface Props { hasActiveDataset: boolean; disabled: boolean; datasetStartTime?: string; datasetEndTime?: string; }
+const toUtcInput = (value?: string) => value ? new Date(value).toISOString().slice(0, 16) : "";
 
 function matchesNumericFilter(value: number | null, expression: string): boolean {
   if (!expression.trim()) return true;
@@ -64,8 +66,11 @@ function matchesNumericFilter(value: number | null, expression: string): boolean
   }
 }
 
-export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) {
+export default function MovementAnalysis({ hasActiveDataset, disabled, datasetStartTime, datasetEndTime }: Props) {
   const [threshold, setThreshold] = useState("10");
+  const [startTime, setStartTime] = useState(() => toUtcInput(datasetStartTime));
+  const [endTime, setEndTime] = useState(() => toUtcInput(datasetEndTime));
+  useEffect(() => { setStartTime(toUtcInput(datasetStartTime)); setEndTime(toUtcInput(datasetEndTime)); setResults(null); }, [datasetStartTime, datasetEndTime]);
   const [results, setResults] = useState<MovementAnalysisRow[] | null>(null);
   const [appliedThreshold, setAppliedThreshold] = useState<number | null>(null);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -100,10 +105,13 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
       setError("Enter a threshold greater than 0%.");
       return;
     }
+    if (!startTime || !endTime) { setError("Choose both start and end date/time values."); return; }
+    const start = new Date(`${startTime}:00Z`), end = new Date(`${endTime}:00Z`);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) { setError("Choose a valid range with start time earlier than end time."); return; }
     setCalculating(true);
     setError(null);
     try {
-      const response = await api.calculateMovements(value);
+      const response = await api.calculateMovements({ thresholdPercent: value, startTime: start.toISOString(), endTime: end.toISOString() });
       setResults(response.results);
       setAppliedThreshold(response.thresholdPercent);
       setFilters(EMPTY_FILTERS);
@@ -136,12 +144,14 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
           <span>Reversal threshold (%)</span>
           <input type="number" min="0.000001" step="any" value={threshold} onChange={(event) => setThreshold(event.target.value)} disabled={calculating || disabled} />
         </label>
+        <label className="field movement-date-field"><span>Start date &amp; time (UTC)</span><input type="datetime-local" value={startTime} min={toUtcInput(datasetStartTime)} max={toUtcInput(datasetEndTime)} onChange={(event) => setStartTime(event.target.value)} disabled={calculating || disabled || !hasActiveDataset} /></label>
+        <label className="field movement-date-field"><span>End date &amp; time (UTC)</span><input type="datetime-local" value={endTime} min={toUtcInput(datasetStartTime)} max={toUtcInput(datasetEndTime)} onChange={(event) => setEndTime(event.target.value)} disabled={calculating || disabled || !hasActiveDataset} /></label>
         <button className="button button-dark movement-calculate" onClick={() => void calculate()} disabled={!hasActiveDataset || disabled || calculating}>
           {calculating ? <LoaderCircle className="spin" size={16} /> : <BarChart3 size={16} />}
           {calculating ? "Calculating…" : "Calculate movements"}
         </button>
       </div>
-      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Each movement records its start, final extreme, and later reversal confirmation. Times are displayed in UTC. Average volume is the arithmetic mean of all candle volume values in the active dataset. Result = last price × multiplier × average volume.</p>
+      <p className="helper-text movement-explanation">A movement is counted when price advances at least the threshold from a local low or reverses at least the threshold from a local high. Each movement records its start, final extreme, and later reversal confirmation. Times are displayed in UTC. Average volume and movement history use only candles inside the selected range. Prediction applies the midpoint-price formula to that same range. Result = last price × multiplier × average volume.</p>
       {!hasActiveDataset && <p className="empty-copy movement-empty">Collect or load a dataset before running analysis.</p>}
       {error && <div className="error-message">{error}</div>}
       {results && <>
@@ -182,8 +192,8 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
                   </td>
                   <td className="numeric">{formatCount(row.movements)}</td><td className="numeric">{formatValue(row.lastPrice)}</td>
                   <td className="numeric">{formatValue(row.multiplier)}</td><td className="numeric">{formatValue(row.averageVolume)}</td>
-                  <td className="numeric">{formatValue(row.result)}</td></tr>
-                  {expanded&&<tr className="movement-history-row"><td colSpan={6}><div className="movement-history">
+                  <td className="numeric">{formatValue(row.result)}</td><td className="numeric">{formatValue(row.prediction)}</td></tr>
+                  {expanded&&<tr className="movement-history-row"><td colSpan={7}><div className="movement-history">
                     <div className="movement-history-heading"><strong>{row.symbol} movement history</strong>
                       <span>{row.movementHistory.length} movements · {appliedThreshold}% reversal threshold</span></div>
                     {row.movementHistory.length
@@ -192,7 +202,7 @@ export default function MovementAnalysis({ hasActiveDataset, disabled }: Props) 
                   </div></td></tr>}
                 </Fragment>;
               })}
-              {visibleResults.length === 0 && <tr><td colSpan={6} className="movement-no-results">No rows match the current filters.</td></tr>}
+              {visibleResults.length === 0 && <tr><td colSpan={7} className="movement-no-results">No rows match the current filters.</td></tr>}
             </tbody>
           </table>
         </div>
