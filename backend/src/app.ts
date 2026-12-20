@@ -136,18 +136,27 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
 
-  app.post<{ Body: { thresholdPercent?: unknown } }>("/api/analysis/movements", async (request, reply) => {
+  app.post<{ Body: { thresholdPercent?: unknown; startTime?: unknown; endTime?: unknown } }>("/api/analysis/movements", async (request, reply) => {
     const dataset = getActiveDataset();
     if (!dataset) return reply.code(409).send({ error: "Load or collect a dataset before running movement analysis." });
-    const thresholdPercent = request.body?.thresholdPercent;
+    const { thresholdPercent, startTime, endTime } = request.body ?? {};
     if (typeof thresholdPercent !== "number" || !Number.isFinite(thresholdPercent) || thresholdPercent <= 0) {
       return reply.code(400).send({ error: "Threshold percentage must be a positive number." });
+    }
+    if (typeof startTime !== "string" || typeof endTime !== "string") {
+      return reply.code(400).send({ error: "Start time and end time are required." });
+    }
+    const start = new Date(startTime), end = new Date(endTime);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start.getTime() >= end.getTime()) {
+      return reply.code(400).send({ error: "Choose a valid range with start time earlier than end time." });
     }
     try {
       return {
         thresholdPercent,
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
         datasetJobId: dataset.jobId,
-        results: analyzeDatasetMovements(dataset, thresholdPercent)
+        results: analyzeDatasetMovements(dataset, thresholdPercent, start.getTime(), end.getTime())
       };
     } catch (error) {
       return sendError(reply, error, "Unable to calculate price movements.", 400);
