@@ -4,6 +4,8 @@ import { calculatePrediction } from "./prediction.js";
 export interface MovementAnalysisRow {
   symbol: string; movements: number; lastPrice: number | null; multiplier: number;
   averageVolume: number; result: number | null; prediction: number | null; movementHistory: Movement[];
+  fullThresholdHit: boolean; fullThresholdHitAt: number | null; fullThresholdHitPrice: number | null;
+  halfThresholdHit: boolean; halfThresholdHitAt: number | null; halfThresholdHitPrice: number | null;
 }
 
 /** Builds directional legs using candle highs; movement range includes each candle from its start through its pivot. */
@@ -98,10 +100,30 @@ export function analyzeDatasetMovements(dataset: KLineDataset, thresholdPercent:
     const volumes = sorted.map(k => k.volume).filter(Number.isFinite);
     const averageVolume = volumes.length ? volumes.reduce((sum, v) => sum + v, 0) / volumes.length : 0;
     const lastPrice = sorted.length ? sorted[sorted.length - 1].high : null;
+    const prediction = (() => { try { return calculatePrediction(dataset, symbol, rangeStart, rangeEnd).sumDifference; } catch { return null; } })();
+    const extraCandles = [...data.klines]
+      .filter(k => Number.isFinite(k.timestamp) && k.timestamp > rangeEnd)
+      .sort((a, b) => a.timestamp - b.timestamp);
+    const thresholdHits = (thresholdPercent: number): { at: number | null; price: number | null } => {
+      if (prediction === null || prediction === 0 || sorted.length === 0) return { at: null, price: null };
+      const baseline = sorted[sorted.length - 1];
+      if (prediction > 0) {
+        const target = baseline.high * (1 + thresholdPercent / 100);
+        const hit = extraCandles.find(k => Number.isFinite(k.high) && k.high > target);
+        return hit ? { at: hit.timestamp, price: hit.high } : { at: null, price: null };
+      }
+      const target = baseline.low * (1 - thresholdPercent / 100);
+      const hit = extraCandles.find(k => Number.isFinite(k.low) && k.low < target);
+      return hit ? { at: hit.timestamp, price: hit.low } : { at: null, price: null };
+    };
+    const fullHit = thresholdHits(thresholdPercent);
+    const halfHit = thresholdHits(thresholdPercent / 2);
     return {
       symbol, movements: movementHistory.length, lastPrice, multiplier: data.multiplier, averageVolume,
       result: lastPrice === null ? null : lastPrice * data.multiplier * averageVolume,
-      prediction: (() => { try { return calculatePrediction(dataset, symbol, rangeStart, rangeEnd).sumDifference; } catch { return null; } })(), movementHistory
+      prediction, movementHistory,
+      fullThresholdHit: fullHit.at !== null, fullThresholdHitAt: fullHit.at, fullThresholdHitPrice: fullHit.price,
+      halfThresholdHit: halfHit.at !== null, halfThresholdHitAt: halfHit.at, halfThresholdHitPrice: halfHit.price
     };
   }).sort((a, b) => b.movements - a.movements || a.symbol.localeCompare(b.symbol));
 }
