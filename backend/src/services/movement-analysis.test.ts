@@ -73,28 +73,28 @@ test("checks full and half prediction thresholds only in extra time with strict 
     createdAt: "2026-01-01T05:00:00.000Z",
     symbols: {
       UP: { multiplier: 1, klines: [
-        base(1_000, 100, 100), base(2_000, 110, 110), base(3_000, 111, 111),
-        base(4_000, 116.5, 110), base(5_000, 117, 110)
+        base(1_000, 120, 120), base(2_000, 110, 110), base(3_000, 100, 100),
+        base(4_000, 106, 100), base(5_000, 111, 100)
       ] },
       DOWN: { multiplier: 1, klines: [
-        base(1_000, 100, 100), base(2_000, 90, 90), base(3_000, 89, 89),
-        base(4_000, 84.5, 90), base(5_000, 84, 90)
+        base(1_000, 100, 100), base(2_000, 110, 110), base(3_000, 120, 120),
+        base(4_000, 120, 113), base(5_000, 120, 107)
       ] }
     }
   };
   const [up, down] = analyzeDatasetMovements(dataset, 10, 1_000, 3_000);
   assert.equal(up.fullThresholdHit, true);
   assert.equal(up.fullThresholdHitAt, 5_000);
-  assert.equal(up.fullThresholdHitPrice, 117);
+  assert.equal(up.fullThresholdHitPrice, 111);
   assert.equal(up.halfThresholdHit, true);
   assert.equal(up.halfThresholdHitAt, 4_000);
-  assert.equal(up.halfThresholdHitPrice, 116.5);
+  assert.equal(up.halfThresholdHitPrice, 106);
   assert.equal(down.fullThresholdHit, true);
   assert.equal(down.fullThresholdHitAt, 5_000);
-  assert.equal(down.fullThresholdHitPrice, 84);
+  assert.equal(down.fullThresholdHitPrice, 107);
   assert.equal(down.halfThresholdHit, true);
   assert.equal(down.halfThresholdHitAt, 4_000);
-  assert.equal(down.halfThresholdHitPrice, 84.5);
+  assert.equal(down.halfThresholdHitPrice, 113);
 });
 
 test("does not count equal target prices as threshold hits", () => {
@@ -105,7 +105,7 @@ test("does not count equal target prices as threshold hits", () => {
     schemaVersion: 3, exchange: "kucoin", marketType: "futures", jobId: "strict-hit-test",
     timeframe: "1hour", startTime: "2026-01-01T00:00:00.000Z", endTime: "2026-01-01T03:00:00.000Z",
     createdAt: "2026-01-01T03:00:00.000Z",
-    symbols: { UP: { multiplier: 1, klines: [make(1_000, 100), make(2_000, 110), make(3_000, 110), make(4_000, 115)] } }
+    symbols: { UP: { multiplier: 1, klines: [make(1_000, 120), make(2_000, 110), make(3_000, 100), make(4_000, 105), make(5_000, 110)] } }
   };
   const [row] = analyzeDatasetMovements(dataset, 10, 1_000, 3_000);
   assert.equal(row.fullThresholdHit, false);
