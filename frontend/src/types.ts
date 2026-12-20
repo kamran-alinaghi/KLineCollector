@@ -39,10 +39,10 @@ export interface Movement {
 }
 export interface MovementAnalysisRow {
   symbol:string; movements:number; lastPrice:number|null; multiplier:number;
-  averageVolume:number; result:number|null; movementHistory:Movement[];
+  averageVolume:number; result:number|null; prediction:number|null; movementHistory:Movement[];
 }
 export interface MovementAnalysisResponse {
-  thresholdPercent: number; datasetJobId: string; results: MovementAnalysisRow[];
+  thresholdPercent: number; startTime: string; endTime: string; datasetJobId: string; results: MovementAnalysisRow[];
 }
 
 export interface PredictionSymbolRange {
