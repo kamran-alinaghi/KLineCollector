@@ -88,10 +88,12 @@ export function calculateSymbolMovements(highs: number[], thresholdPercent: numb
   return calculateMovementHistory(klines, thresholdPercent).length;
 }
 
-export function analyzeDatasetMovements(dataset: KLineDataset, thresholdPercent: number, startTimestamp: number, endTimestamp: number): MovementAnalysisRow[] {
+export function analyzeDatasetMovements(dataset: KLineDataset, thresholdPercent: number, startTimestamp?: number, endTimestamp?: number): MovementAnalysisRow[] {
   if (!Number.isFinite(thresholdPercent) || thresholdPercent <= 0) throw new Error("Threshold percentage must be a positive number.");
   return Object.entries(dataset.symbols).map(([symbol, data]) => {
-    const sorted = [...data.klines].filter(k => k.timestamp >= startTimestamp && k.timestamp <= endTimestamp).sort((a, b) => a.timestamp - b.timestamp);
+    const rangeStart = startTimestamp ?? Math.min(...data.klines.map(k => k.timestamp));
+    const rangeEnd = endTimestamp ?? Math.max(...data.klines.map(k => k.timestamp));
+    const sorted = [...data.klines].filter(k => k.timestamp >= rangeStart && k.timestamp <= rangeEnd).sort((a, b) => a.timestamp - b.timestamp);
     const movementHistory = calculateMovementHistory(sorted, thresholdPercent);
     const volumes = sorted.map(k => k.volume).filter(Number.isFinite);
     const averageVolume = volumes.length ? volumes.reduce((sum, v) => sum + v, 0) / volumes.length : 0;
@@ -99,7 +101,7 @@ export function analyzeDatasetMovements(dataset: KLineDataset, thresholdPercent:
     return {
       symbol, movements: movementHistory.length, lastPrice, multiplier: data.multiplier, averageVolume,
       result: lastPrice === null ? null : lastPrice * data.multiplier * averageVolume,
-      prediction: (() => { try { return calculatePrediction(dataset, symbol, startTimestamp, endTimestamp).sumDifference; } catch { return null; } })(), movementHistory
+      prediction: (() => { try { return calculatePrediction(dataset, symbol, rangeStart, rangeEnd).sumDifference; } catch { return null; } })(), movementHistory
     };
   }).sort((a, b) => b.movements - a.movements || a.symbol.localeCompare(b.symbol));
 }
