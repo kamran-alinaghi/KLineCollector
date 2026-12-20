@@ -3,12 +3,12 @@ import { ArrowDown, ArrowUp, BarChart3, ChevronDown, ChevronUp, LoaderCircle } f
 import { api } from "./api";
 import type { Movement, MovementAnalysisRow } from "./types";
 
-type ColumnKey = "symbol" | "movements" | "lastPrice" | "multiplier" | "averageVolume" | "result" | "prediction" | "fullThresholdHit" | "halfThresholdHit";
+type ColumnKey = "symbol" | "movements" | "lastPrice" | "result" | "prediction" | "fullThresholdHit" | "halfThresholdHit";
 type SortDirection = "asc" | "desc";
 type Filters = Record<ColumnKey, string>;
 
 const EMPTY_FILTERS: Filters = {
-  symbol: "", movements: "", lastPrice: "", multiplier: "", averageVolume: "", result: "", prediction: "", fullThresholdHit: "", halfThresholdHit: ""
+  symbol: "", movements: "", lastPrice: "", result: "", prediction: "", fullThresholdHit: "", halfThresholdHit: ""
 };
 const formatValue = (value: number | null) => value === null
   ? "—"
@@ -40,8 +40,6 @@ const columns: { key: ColumnKey; label: string; numeric: boolean; placeholder: s
   { key: "symbol", label: "Symbol", numeric: false, placeholder: "Contains…" },
   { key: "movements", label: "Number of movements", numeric: true, placeholder: "e.g. >= 5" },
   { key: "lastPrice", label: "Last price", numeric: true, placeholder: "e.g. > 100" },
-  { key: "multiplier", label: "Multiplier", numeric: true, placeholder: "e.g. = 0.001" },
-  { key: "averageVolume", label: "Average volume", numeric: true, placeholder: "e.g. >= 1000" },
   { key: "result", label: "Result", numeric: true, placeholder: "e.g. > 10000" },
   { key: "prediction", label: "Prediction", numeric: true, placeholder: "e.g. > 0.01" },
   { key: "fullThresholdHit", label: "Full threshold hit", numeric: false, placeholder: "Yes or No" },
@@ -196,7 +194,6 @@ export default function MovementAnalysis({ hasActiveDataset, disabled, datasetSt
                     </button>
                   </td>
                   <td className="numeric">{formatCount(row.movements)}</td><td className="numeric">{formatValue(row.lastPrice)}</td>
-                  <td className="numeric">{formatValue(row.multiplier)}</td><td className="numeric">{formatValue(row.averageVolume)}</td>
                   <td className="numeric">{formatValue(row.result)}</td><td className="numeric">{formatValue(row.prediction)}</td>
                   <td className="numeric" title={row.fullThresholdHit && row.fullThresholdHitAt !== null && row.fullThresholdHitPrice !== null ? `First hit: ${formatDateTime(row.fullThresholdHitAt)} · Price: ${formatValue(row.fullThresholdHitPrice)}` : undefined}>{row.fullThresholdHit ? "Yes" : "No"}</td>
                   <td className="numeric" title={row.halfThresholdHit && row.halfThresholdHitAt !== null && row.halfThresholdHitPrice !== null ? `First hit: ${formatDateTime(row.halfThresholdHitAt)} · Price: ${formatValue(row.halfThresholdHitPrice)}` : undefined}>{row.halfThresholdHit ? "Yes" : "No"}</td></tr>
