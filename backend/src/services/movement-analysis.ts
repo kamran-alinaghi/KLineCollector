@@ -1,8 +1,9 @@
 import type { KLine, KLineDataset, Movement } from "../types.js";
+import { calculatePrediction } from "./prediction.js";
 
 export interface MovementAnalysisRow {
   symbol: string; movements: number; lastPrice: number | null; multiplier: number;
-  averageVolume: number; result: number | null; movementHistory: Movement[];
+  averageVolume: number; result: number | null; prediction: number | null; movementHistory: Movement[];
 }
 
 /** Builds directional legs using candle highs; movement range includes each candle from its start through its pivot. */
@@ -87,17 +88,18 @@ export function calculateSymbolMovements(highs: number[], thresholdPercent: numb
   return calculateMovementHistory(klines, thresholdPercent).length;
 }
 
-export function analyzeDatasetMovements(dataset: KLineDataset, thresholdPercent: number): MovementAnalysisRow[] {
+export function analyzeDatasetMovements(dataset: KLineDataset, thresholdPercent: number, startTimestamp: number, endTimestamp: number): MovementAnalysisRow[] {
   if (!Number.isFinite(thresholdPercent) || thresholdPercent <= 0) throw new Error("Threshold percentage must be a positive number.");
   return Object.entries(dataset.symbols).map(([symbol, data]) => {
-    const sorted = [...data.klines].sort((a, b) => a.timestamp - b.timestamp);
+    const sorted = [...data.klines].filter(k => k.timestamp >= startTimestamp && k.timestamp <= endTimestamp).sort((a, b) => a.timestamp - b.timestamp);
     const movementHistory = calculateMovementHistory(sorted, thresholdPercent);
     const volumes = sorted.map(k => k.volume).filter(Number.isFinite);
     const averageVolume = volumes.length ? volumes.reduce((sum, v) => sum + v, 0) / volumes.length : 0;
     const lastPrice = sorted.length ? sorted[sorted.length - 1].high : null;
     return {
       symbol, movements: movementHistory.length, lastPrice, multiplier: data.multiplier, averageVolume,
-      result: lastPrice === null ? null : lastPrice * data.multiplier * averageVolume, movementHistory
+      result: lastPrice === null ? null : lastPrice * data.multiplier * averageVolume,
+      prediction: (() => { try { return calculatePrediction(dataset, symbol, startTimestamp, endTimestamp).sumDifference; } catch { return null; } })(), movementHistory
     };
   }).sort((a, b) => b.movements - a.movements || a.symbol.localeCompare(b.symbol));
 }
