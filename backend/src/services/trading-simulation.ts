@@ -1,0 +1,290 @@
+import type { KLine } from "../types.js";
+import { calculateMovementHistory } from "./movement-analysis.js";
+import type { SimulationCandleRow } from "./kline-database.js";
+
+const CANDLE_INTERVAL_MS = 5 * 60_000;
+const SIMULATION_START = Date.parse("2026-01-01T00:00:00.000Z");
+
+export interface SimulationSettings {
+  predictionCandles: number;
+  movementThresholdPercent: number;
+  expectedProfitPercent: number;
+  averageVolumeMinimum: number;
+  predictionThreshold: number;
+  minimumMovements: number;
+  volumeAllocationPercent: number;
+  overdueCandles: number;
+  startingBalance: number;
+}
+
+export interface SimulationTrade {
+  id: number;
+  symbol: string;
+  direction: "long" | "short";
+  contracts: number;
+  multiplier: number;
+  openedAt: string;
+  openPrice: number;
+  targetPrice: number;
+  closedAt: string | null;
+  closePrice: number | null;
+  closeReason: "target" | "overdue" | "liquidation" | null;
+  investedAmount: number;
+  profitLoss: number | null;
+  returnedAmount: number | null;
+  prediction: number;
+  averageVolume: number;
+  movements: number;
+}
+
+export interface SimulationResult {
+  settings: SimulationSettings;
+  startingBalance: number;
+  finalBalance: number;
+  profitLoss: number;
+  returnPercent: number;
+  candlesProcessed: number;
+  firstCandleAt: string | null;
+  lastCandleAt: string | null;
+  openedPositions: number;
+  closedPositions: number;
+  openPositions: number;
+  trades: SimulationTrade[];
+  equityCurve: Array<{ timestamp: string; balance: number }>;
+}
+
+interface Candidate {
+  symbol: string;
+  direction: "long" | "short";
+  prediction: number;
+  averageVolume: number;
+  movements: number;
+  multiplier: number;
+  openingPrice: number;
+}
+
+const DEFAULT_SETTINGS: SimulationSettings = {
+  predictionCandles: 96,
+  movementThresholdPercent: 1,
+  expectedProfitPercent: 1,
+  averageVolumeMinimum: 2_000,
+  predictionThreshold: 1,
+  minimumMovements: 4,
+  volumeAllocationPercent: 5,
+  overdueCandles: 192,
+  startingBalance: 100
+};
+
+function validateSettings(settings: SimulationSettings): void {
+  if (!Number.isInteger(settings.predictionCandles) || settings.predictionCandles < 1) {
+    throw new Error("Prediction timeframe must be a positive number of five-minute candles.");
+  }
+  if (!Number.isInteger(settings.overdueCandles) || settings.overdueCandles < 1) {
+    throw new Error("Overdue period must be a positive number of five-minute candles.");
+  }
+  const positive = ["movementThresholdPercent", "expectedProfitPercent", "averageVolumeMinimum", "predictionThreshold", "volumeAllocationPercent", "startingBalance"] as const;
+  for (const key of positive) {
+    if (!Number.isFinite(settings[key]) || settings[key] <= 0) throw new Error(`${key} must be greater than zero.`);
+  }
+  if (!Number.isInteger(settings.minimumMovements) || settings.minimumMovements < 0) {
+    throw new Error("Minimum movements must be a non-negative integer.");
+  }
+  if (settings.volumeAllocationPercent > 100) throw new Error("Position sizing percentage cannot exceed 100%.");
+}
+
+function averageVolume(candles: KLine[]): number {
+  if (!candles.length) return 0;
+  return candles.reduce((total, candle) => total + candle.volume, 0) / candles.length;
+}
+
+/** Preserves the existing prediction formula: sum(midpoint - final midpoint) / final midpoint. */
+function calculateWindowPrediction(candles: KLine[]): number {
+  const midpoints = candles.map((candle) => (candle.high + candle.low) / 2);
+  const finalMidpoint = midpoints[midpoints.length - 1];
+  if (!Number.isFinite(finalMidpoint) || finalMidpoint <= 0) return 0;
+  return midpoints.reduce((sum, midpoint) => sum + midpoint - finalMidpoint, 0) / finalMidpoint;
+}
+
+function findCandidate(
+  symbol: string,
+  candles: KLine[],
+  multiplier: number,
+  settings: SimulationSettings
+): Candidate | null {
+  if (candles.length !== settings.predictionCandles) return null;
+  const volume = averageVolume(candles);
+  if (volume <= settings.averageVolumeMinimum) return null;
+
+  const movements = calculateMovementHistory(candles, settings.movementThresholdPercent).length;
+  if (movements <= settings.minimumMovements) return null;
+
+  const prediction = calculateWindowPrediction(candles);
+  if (Math.abs(prediction) <= settings.predictionThreshold) return null;
+
+  const finalCandle = candles[candles.length - 1];
+  const direction = prediction > 0 ? "long" : "short";
+  const openingPrice = direction === "long" ? finalCandle.high : finalCandle.low;
+  if (!Number.isFinite(openingPrice) || openingPrice <= 0 || multiplier <= 0) return null;
+
+  return { symbol, direction, prediction, averageVolume: volume, movements, multiplier, openingPrice };
+}
+
+function createTrade(candidate: Candidate, contracts: number, timestamp: number, settings: SimulationSettings, id: number): SimulationTrade {
+  const targetPrice = candidate.direction === "long"
+    ? candidate.openingPrice * (1 + settings.expectedProfitPercent / 100)
+    : candidate.openingPrice * (1 - settings.expectedProfitPercent / 100);
+  return {
+    id, symbol: candidate.symbol, direction: candidate.direction, contracts,
+    multiplier: candidate.multiplier, openedAt: new Date(timestamp).toISOString(),
+    openPrice: candidate.openingPrice, targetPrice, closedAt: null, closePrice: null,
+    closeReason: null, investedAmount: contracts * candidate.multiplier * candidate.openingPrice,
+    profitLoss: null, returnedAmount: null, prediction: candidate.prediction,
+    averageVolume: candidate.averageVolume, movements: candidate.movements
+  };
+}
+
+function closeTrade(
+  trade: SimulationTrade,
+  candle: KLine,
+  timestamp: number,
+  reason: "target" | "overdue" | "liquidation",
+  closePrice: number
+): number {
+  const priceDifference = trade.direction === "long"
+    ? closePrice - trade.openPrice
+    : trade.openPrice - closePrice;
+  const profitLoss = priceDifference * trade.contracts * trade.multiplier;
+  const returnedAmount = Math.max(0, trade.investedAmount + profitLoss);
+  trade.closedAt = new Date(timestamp).toISOString();
+  trade.closePrice = closePrice;
+  trade.closeReason = reason;
+  trade.profitLoss = profitLoss;
+  trade.returnedAmount = returnedAmount;
+  return returnedAmount;
+}
+
+function processOpenTrade(trade: SimulationTrade, candle: KLine, timestamp: number, settings: SimulationSettings): number | null {
+  // Isolated 1x leverage: only short positions have a liquidation boundary in this model.
+  if (trade.direction === "short" && candle.high >= trade.openPrice * 2) {
+    return closeTrade(trade, candle, timestamp, "liquidation", trade.openPrice * 2);
+  }
+
+  const targetHit = trade.direction === "long"
+    ? candle.high >= trade.targetPrice
+    : candle.low <= trade.targetPrice;
+  if (targetHit) return closeTrade(trade, candle, timestamp, "target", trade.targetPrice);
+
+  const overdueAt = Date.parse(trade.openedAt) + settings.overdueCandles * CANDLE_INTERVAL_MS;
+  if (timestamp >= overdueAt) {
+    const adversePrice = trade.direction === "long" ? candle.low : candle.high;
+    return closeTrade(trade, candle, timestamp, "overdue", adversePrice);
+  }
+  return null;
+}
+
+function groupCandlesByTimestamp(rows: SimulationCandleRow[]): Map<number, SimulationCandleRow[]> {
+  const grouped = new Map<number, SimulationCandleRow[]>();
+  for (const row of rows) {
+    const group = grouped.get(row.timestamp);
+    if (group) group.push(row);
+    else grouped.set(row.timestamp, [row]);
+  }
+  return grouped;
+}
+
+export function runHistoricalSimulation(
+  rows: SimulationCandleRow[],
+  input: Partial<SimulationSettings> = {}
+): SimulationResult {
+  const settings = { ...DEFAULT_SETTINGS, ...input };
+  validateSettings(settings);
+  const candlesByTime = groupCandlesByTimestamp(
+    rows.filter((row) => row.timestamp >= SIMULATION_START).sort((a, b) => a.timestamp - b.timestamp || a.symbol.localeCompare(b.symbol))
+  );
+  if (candlesByTime.size === 0) throw new Error("No DuckDB candles were found from January 1, 2026 onward.");
+
+  const historyBySymbol = new Map<string, KLine[]>();
+  const multiplierBySymbol = new Map<string, number>();
+  const openBySymbol = new Map<string, SimulationTrade>();
+  const trades: SimulationTrade[] = [];
+  const equityCurve: SimulationResult["equityCurve"] = [];
+  let inventory = settings.startingBalance;
+  let tempAccount = 0;
+  let nextTradeId = 1;
+  let candlesProcessed = 0;
+  const timestamps = [...candlesByTime.keys()].sort((a, b) => a - b);
+
+  for (const timestamp of timestamps) {
+    // Money released by earlier candles becomes available before processing this candle.
+    inventory += tempAccount;
+    tempAccount = 0;
+
+    const currentRows = candlesByTime.get(timestamp)!;
+    const currentBySymbol = new Map(currentRows.map((row) => [row.symbol, row]));
+    candlesProcessed += currentRows.length;
+
+    // 1) Manage positions that were already open before this candle.
+    for (const [symbol, trade] of openBySymbol) {
+      const row = currentBySymbol.get(symbol);
+      if (!row) continue;
+      const returned = processOpenTrade(trade, row, timestamp, settings);
+      if (returned !== null) {
+        tempAccount += returned;
+        openBySymbol.delete(symbol);
+      }
+    }
+
+    // 2) Evaluate candidates only after all existing positions have been processed.
+    const candidates: Candidate[] = [];
+    for (const row of currentRows) {
+      if (openBySymbol.has(row.symbol)) continue;
+      const history = historyBySymbol.get(row.symbol) ?? [];
+      history.push(row);
+      const maxWindow = settings.predictionCandles;
+      if (history.length > maxWindow) history.splice(0, history.length - maxWindow);
+      historyBySymbol.set(row.symbol, history);
+      multiplierBySymbol.set(row.symbol, row.multiplier);
+      const candidate = findCandidate(row.symbol, history, row.multiplier, settings);
+      if (candidate) candidates.push(candidate);
+    }
+    candidates.sort((a, b) => b.movements - a.movements || a.symbol.localeCompare(b.symbol));
+
+    // 3) Open positions in candidate order. Closing proceeds remain in tempAccount until next candle.
+    for (const candidate of candidates) {
+      if (inventory <= 1) break;
+      const unitCost = candidate.multiplier * candidate.openingPrice;
+      const desiredContracts = Math.floor(
+        candidate.averageVolume * settings.volumeAllocationPercent / 100 / unitCost
+      );
+      const affordableContracts = Math.floor(inventory / unitCost);
+      const contracts = Math.min(desiredContracts, affordableContracts);
+      if (contracts < 1) continue;
+      const trade = createTrade(candidate, contracts, timestamp, settings, nextTradeId++);
+      if (trade.investedAmount > inventory + 1e-9) continue;
+      inventory -= trade.investedAmount;
+      trades.push(trade);
+      openBySymbol.set(candidate.symbol, trade);
+    }
+
+    equityCurve.push({ timestamp: new Date(timestamp).toISOString(), balance: inventory + tempAccount +
+      [...openBySymbol.values()].reduce((sum, trade) => sum + trade.investedAmount, 0) });
+  }
+
+  return {
+    settings,
+    startingBalance: settings.startingBalance,
+    finalBalance: inventory + tempAccount,
+    profitLoss: inventory + tempAccount - settings.startingBalance,
+    returnPercent: ((inventory + tempAccount - settings.startingBalance) / settings.startingBalance) * 100,
+    candlesProcessed,
+    firstCandleAt: new Date(timestamps[0]).toISOString(),
+    lastCandleAt: new Date(timestamps[timestamps.length - 1]).toISOString(),
+    openedPositions: trades.length,
+    closedPositions: trades.filter((trade) => trade.closedAt !== null).length,
+    openPositions: openBySymbol.size,
+    trades,
+    equityCurve
+  };
+}
+
+export { DEFAULT_SETTINGS as DEFAULT_SIMULATION_SETTINGS };
