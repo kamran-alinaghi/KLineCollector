@@ -26,7 +26,8 @@ The backend now starts a persistent KuCoin Futures collector automatically at st
 - For each active symbol, collection resumes from the next five-minute candle after its latest stored candle. Symbols with no stored candles begin at the configured collection start.
 - KuCoin's maximum 500-candle response window is respected.
 - Only fully closed candles are stored.
-- The collector catches up all missing closed candles, then checks again shortly after each five-minute boundary.
+- The collector catches up all missing closed candles, then checks again shortly after each five-minute boundary while enabled.
+- Start and stop are controlled from the Data collection tab. Stop pauses after the current API page finishes; it does not delete stored candles. Start resumes from each symbol's latest stored candle.
 - Candle writes are idempotent on the `(symbol, timestamp)` key, so retrying a page updates existing rows rather than creating duplicates.
 - Active contract multipliers and active/inactive status are stored separately from candle data.
 - The collector continues with other symbols when one symbol's request fails; the most recent error is exposed in collector status and written to backend logs.
@@ -42,6 +43,8 @@ Default database file: `backend/data/kucoin-futures.duckdb` when running the bac
 ### Storage API
 
 - `GET /api/storage/status`: collector progress and database row counts/time range.
+- `POST /api/collector/start`: start or resume collection.
+- `POST /api/collector/stop`: stop collection after the current request/page completes.
 - `GET /api/storage/symbols`: stored contracts and per-symbol candle counts/latest timestamps.
 - `GET /api/storage/klines?symbol=XBTUSDTM&from=<epoch-ms>&to=<epoch-ms>&limit=1000&offset=0`: read stored candles in ascending timestamp order. The limit is capped at 5,000.
 
