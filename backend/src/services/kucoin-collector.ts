@@ -6,7 +6,9 @@ import {
 } from "./kline-database.js";
 
 const CANDLE_INTERVAL_MS = 5 * 60_000;
-const PAGE_CANDLE_LIMIT = 500;
+// KuCoin's live Futures endpoint may return only 200 rows even though docs say 500.
+// Keep each time window within 200 five-minute intervals to avoid silently skipping data.
+const PAGE_CANDLE_LIMIT = 200;
 
 export interface CollectorStatus {
   running: boolean;
