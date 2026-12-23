@@ -129,3 +129,14 @@ The same analysis engine is used for either selected exchange. Analysis runs in 
 - For each hourly candle in the inclusive selected range, calculate its midpoint as `(high + low) / 2`. Subtract the final candle's midpoint from every midpoint and sum the differences: `Σ(midpoint[i] - midpoint[last])`.
 - The calculation runs in the separate `backend/src/services/prediction.ts` service and does not modify the dataset.
 - API: `GET /api/analysis/prediction/options` and `POST /api/analysis/prediction` (body: `symbol`, `startTime`, `endTime`).
+
+
+## Historical trading simulation
+
+The **Trading simulation** tab runs a historical backtest from January 1, 2026 using only five-minute candles stored in DuckDB. It does not call KuCoin or any other exchange API.
+
+Simulation settings include the rolling prediction/movement/volume window (in five-minute candles), movement threshold, expected profit target, minimum average volume, absolute prediction threshold, minimum movement count, position sizing percentage, overdue period, and starting balance.
+
+The simulator processes candles chronologically. It first releases funds from the previous candle's temporary account, then manages existing positions (liquidation before target and overdue checks), and finally opens eligible positions in descending movement-count order. Closing proceeds are not available for new positions until the next candle. Fees and slippage are not included.
+
+Historical candles are read from DuckDB in ordered pages so the full database history is not loaded into memory at once. Position history records opening and closing timestamps/prices, contract count, target, closing reason, and realized P/L.
