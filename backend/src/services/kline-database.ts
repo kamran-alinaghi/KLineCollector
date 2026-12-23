@@ -185,29 +185,6 @@ export interface SimulationCandleRow extends KLine {
 }
 
 /** Reads the simulation's complete historical input from DuckDB, never from an exchange API. */
-export async function readSimulationCandles(fromTimestamp: number): Promise<SimulationCandleRow[]> {
-  const reader = await db().runAndReadAll(`
-    SELECT k.symbol, s.multiplier, k.timestamp, k.open, k.high, k.low, k.close, k.volume, k.turnover
-    FROM klines k
-    INNER JOIN symbols s ON s.symbol = k.symbol
-    WHERE k.timestamp >= $1
-    ORDER BY k.timestamp ASC, k.symbol ASC
-  `, [BigInt(Math.trunc(fromTimestamp))]);
-  return reader.getRowObjects().map((value) => {
-    const row = value as {
-      symbol: string; multiplier: number; timestamp: bigint | number;
-      open: number; high: number; low: number; close: number; volume: number; turnover: number | null;
-    };
-    return {
-      symbol: row.symbol, multiplier: Number(row.multiplier), timestamp: Number(row.timestamp),
-      open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close),
-      volume: Number(row.volume), turnover: row.turnover === null ? null : Number(row.turnover)
-    };
-  });
-}
-
-
-/** Streams globally time-ordered simulation candles in bounded pages to avoid loading the full history into memory. */
 export async function* streamSimulationCandles(
   fromTimestamp: number,
   pageSize = 20_000
