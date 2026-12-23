@@ -17,7 +17,7 @@ const DEFAULTS: SimulationSettings = {
 const money = (value: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(value);
 const number = (value: number, digits = 4) => new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
 const dateTime = (value: string | null) => value
-  ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC", timeZoneName: "short" }).format(new Date(value))
+  ? new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" }).format(new Date(value))
   : "—";
 const candlesToHours = (candles: number) => (candles * 5 / 60);
 
