@@ -181,26 +181,28 @@ function processOpenTrade(trade: SimulationTrade, candle: KLine, timestamp: numb
   return null;
 }
 
-function groupCandlesByTimestamp(rows: SimulationCandleRow[]): Map<number, SimulationCandleRow[]> {
-  const grouped = new Map<number, SimulationCandleRow[]>();
-  for (const row of rows) {
-    const group = grouped.get(row.timestamp);
-    if (group) group.push(row);
-    else grouped.set(row.timestamp, [row]);
+async function* groupCandlesByTimestamp(
+  rows: AsyncIterable<SimulationCandleRow> | Iterable<SimulationCandleRow>
+): AsyncGenerator<[number, SimulationCandleRow[]]> {
+  let activeTimestamp: number | null = null;
+  let group: SimulationCandleRow[] = [];
+  for await (const row of rows) {
+    if (activeTimestamp !== null && row.timestamp !== activeTimestamp) {
+      yield [activeTimestamp, group];
+      group = [];
+    }
+    activeTimestamp = row.timestamp;
+    group.push(row);
   }
-  return grouped;
+  if (activeTimestamp !== null && group.length) yield [activeTimestamp, group];
 }
 
-export function runHistoricalSimulation(
-  rows: SimulationCandleRow[],
+export async function runHistoricalSimulation(
+  rows: AsyncIterable<SimulationCandleRow> | Iterable<SimulationCandleRow>,
   input: Partial<SimulationSettings> = {}
-): SimulationResult {
+): Promise<SimulationResult> {
   const settings = { ...DEFAULT_SETTINGS, ...input };
   validateSettings(settings);
-  const candlesByTime = groupCandlesByTimestamp(
-    rows.filter((row) => row.timestamp >= SIMULATION_START).sort((a, b) => a.timestamp - b.timestamp || a.symbol.localeCompare(b.symbol))
-  );
-  if (candlesByTime.size === 0) throw new Error("No DuckDB candles were found from January 1, 2026 onward.");
 
   const historyBySymbol = new Map<string, KLine[]>();
   const openBySymbol = new Map<string, SimulationTrade>();
@@ -210,14 +212,17 @@ export function runHistoricalSimulation(
   let tempAccount = 0;
   let nextTradeId = 1;
   let candlesProcessed = 0;
-  const timestamps = [...candlesByTime.keys()].sort((a, b) => a - b);
+  let firstTimestamp: number | null = null;
+  let lastTimestamp: number | null = null;
 
-  for (const timestamp of timestamps) {
+  for await (const [timestamp, currentRows] of groupCandlesByTimestamp(rows)) {
+    if (timestamp < SIMULATION_START) continue;
+    if (firstTimestamp === null) firstTimestamp = timestamp;
+    lastTimestamp = timestamp;
     // Money released by earlier candles becomes available before processing this candle.
     inventory += tempAccount;
     tempAccount = 0;
 
-    const currentRows = candlesByTime.get(timestamp)!;
     const currentBySymbol = new Map(currentRows.map((row) => [row.symbol, row]));
     candlesProcessed += currentRows.length;
 
@@ -271,6 +276,10 @@ export function runHistoricalSimulation(
       [...openBySymbol.values()].reduce((sum, trade) => sum + trade.investedAmount, 0) });
   }
 
+  if (firstTimestamp === null || lastTimestamp === null) {
+    throw new Error("No DuckDB candles were found from January 1, 2026 onward.");
+  }
+
   const remainingCollateral = [...openBySymbol.values()].reduce((sum, trade) => sum + trade.investedAmount, 0);
   const finalBalance = inventory + tempAccount + remainingCollateral;
 
@@ -281,8 +290,8 @@ export function runHistoricalSimulation(
     profitLoss: finalBalance - settings.startingBalance,
     returnPercent: ((finalBalance - settings.startingBalance) / settings.startingBalance) * 100,
     candlesProcessed,
-    firstCandleAt: new Date(timestamps[0]).toISOString(),
-    lastCandleAt: new Date(timestamps[timestamps.length - 1]).toISOString(),
+    firstCandleAt: new Date(firstTimestamp).toISOString(),
+    lastCandleAt: new Date(lastTimestamp).toISOString(),
     openedPositions: trades.length,
     closedPositions: trades.filter((trade) => trade.closedAt !== null).length,
     openPositions: openBySymbol.size,
