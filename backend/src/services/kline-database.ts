@@ -205,3 +205,37 @@ export async function readSimulationCandles(fromTimestamp: number): Promise<Simu
     };
   });
 }
+
+
+/** Streams globally time-ordered simulation candles in bounded pages to avoid loading the full history into memory. */
+export async function* streamSimulationCandles(
+  fromTimestamp: number,
+  pageSize = 20_000
+): AsyncGenerator<SimulationCandleRow> {
+  let offset = 0;
+  while (true) {
+    const reader = await db().runAndReadAll(`
+      SELECT k.symbol, s.multiplier, k.timestamp, k.open, k.high, k.low, k.close, k.volume, k.turnover
+      FROM klines k
+      INNER JOIN symbols s ON s.symbol = k.symbol
+      WHERE k.timestamp >= $1
+      ORDER BY k.timestamp ASC, k.symbol ASC
+      LIMIT $2 OFFSET $3
+    `, [BigInt(Math.trunc(fromTimestamp)), pageSize, offset]);
+    const rows = reader.getRowObjects();
+    if (rows.length === 0) return;
+    for (const value of rows) {
+      const row = value as {
+        symbol: string; multiplier: number; timestamp: bigint | number;
+        open: number; high: number; low: number; close: number; volume: number; turnover: number | null;
+      };
+      yield {
+        symbol: row.symbol, multiplier: Number(row.multiplier), timestamp: Number(row.timestamp),
+        open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close),
+        volume: Number(row.volume), turnover: row.turnover === null ? null : Number(row.turnover)
+      };
+    }
+    offset += rows.length;
+    if (rows.length < pageSize) return;
+  }
+}
