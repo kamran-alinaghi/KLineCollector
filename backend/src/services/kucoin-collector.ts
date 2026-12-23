@@ -107,8 +107,16 @@ export async function startKlineCollector(): Promise<void> {
   stopped = false;
   status.running = true;
   status.phase = "starting";
-  await initializeDatabase();
-  void runCycle();
+  try {
+    await initializeDatabase();
+    void runCycle();
+  } catch (error) {
+    stopped = true;
+    status.running = false;
+    status.phase = "error";
+    status.lastError = error instanceof Error ? error.message : String(error);
+    throw error;
+  }
 }
 
 export async function stopKlineCollector(): Promise<void> {
@@ -116,7 +124,6 @@ export async function stopKlineCollector(): Promise<void> {
   if (timer) clearTimeout(timer);
   timer = null;
   if (currentCycle) await currentCycle;
-  status.running = false;
   status.running = false;
   status.phase = "stopped";
   status.currentSymbol = null;
