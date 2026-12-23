@@ -10,6 +10,8 @@ import {
 import type { CollectionRequest, ExchangeId, FuturesSymbol, Timeframe } from "./types.js";
 import { analyzeDatasetMovements } from "./services/movement-analysis.js";
 import { calculatePrediction, getPredictionSymbolRanges } from "./services/prediction.js";
+import { getCollectorStatus } from "./services/kucoin-collector.js";
+import { getStorageStatus, listStoredSymbols, readKlines } from "./services/kline-database.js";
 
 const activeSymbolsByExchange = new Map<ExchangeId, FuturesSymbol[]>();
 const DEFAULT_EXCHANGE: ExchangeId = "kraken";
@@ -57,7 +59,38 @@ export async function buildApp(): Promise<FastifyInstance> {
     methods: ["GET", "POST", "OPTIONS"]
   });
 
-  app.get("/api/health", async () => ({ status: "ok" }));
+  app.get("/api/health", async () => ({ status: "ok", collector: getCollectorStatus() }));
+
+  app.get("/api/storage/status", async (_request, reply) => {
+    try {
+      return { database: "duckdb", timeframe: "5min", collectionStartTime: new Date(config.collectionStartTime).toISOString(), collector: getCollectorStatus(), storage: await getStorageStatus() };
+    } catch (error) {
+      return sendError(reply, error, "Unable to read database status.", 503);
+    }
+  });
+
+  app.get("/api/storage/symbols", async (_request, reply) => {
+    try { return { symbols: await listStoredSymbols() }; }
+    catch (error) { return sendError(reply, error, "Unable to read stored symbols.", 503); }
+  });
+
+  app.get<{ Querystring: { symbol?: string; from?: string; to?: string; limit?: string; offset?: string } }>("/api/storage/klines", async (request, reply) => {
+    const { symbol, from, to, limit, offset } = request.query;
+    if (!symbol?.trim()) return reply.code(400).send({ error: "A symbol is required." });
+    const fromTimestamp = from === undefined ? config.collectionStartTime : Number(from);
+    const toTimestamp = to === undefined ? Date.now() : Number(to);
+    const pageSize = limit === undefined ? 1000 : Number(limit);
+    const pageOffset = offset === undefined ? 0 : Number(offset);
+    if (![fromTimestamp, toTimestamp, pageSize, pageOffset].every(Number.isFinite) ||
+      fromTimestamp > toTimestamp || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 5000 ||
+      !Number.isInteger(pageOffset) || pageOffset < 0) {
+      return reply.code(400).send({ error: "Use valid from/to timestamps, a limit between 1 and 5000, and a non-negative offset." });
+    }
+    try {
+      const klines = await readKlines(symbol.trim(), fromTimestamp, toTimestamp, pageSize, pageOffset);
+      return { symbol: symbol.trim(), from: fromTimestamp, to: toTimestamp, limit: pageSize, offset: pageOffset, count: klines.length, klines };
+    } catch (error) { return sendError(reply, error, "Unable to read stored KLines.", 503); }
+  });
 
   app.get<{ Querystring: { exchange?: string } }>("/api/symbols", async (request, reply) => {
     let exchange: ExchangeId;
