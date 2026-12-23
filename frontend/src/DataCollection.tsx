@@ -74,7 +74,7 @@ export default function DataCollection() {
     {error && <div className="notice notice-error" role="alert"><AlertCircle size={17}/><span>{error}</span></div>}
 
     <div className="stats-grid data-stats-grid">
-      <div className="stat-card"><div className="stat-icon blue"><Activity size={19}/></div><div><span className="stat-label">Active contracts</span><strong>{storage ? count(collector.activeSymbols || storage.symbolCount) : "—"}</strong><small>Latest KuCoin active-symbol refresh</small></div></div>
+      <div className="stat-card"><div className="stat-icon blue"><Activity size={19}/></div><div><span className="stat-label">Active contracts</span><strong>{storage ? count(storage.activeSymbolCount) : "—"}</strong><small>Latest KuCoin active-symbol refresh</small></div></div>
       <div className="stat-card"><div className="stat-icon violet"><Database size={19}/></div><div><span className="stat-label">Stored symbols</span><strong>{storage ? count(storage.symbolCount) : "—"}</strong><small>Symbols recorded in DuckDB</small></div></div>
       <div className="stat-card"><div className="stat-icon amber"><TrendingUp size={19}/></div><div><span className="stat-label">Stored candles</span><strong>{storage ? count(storage.candleCount) : "—"}</strong><small>Five-minute K-Line records</small></div></div>
       <div className="stat-card"><div className="stat-icon green"><HardDrive size={19}/></div><div><span className="stat-label">Database coverage</span><strong>{storage ? dateOnly(storage.firstTimestamp) : "—"}</strong><small>First stored candle (UTC)</small></div></div>
@@ -128,7 +128,7 @@ export default function DataCollection() {
             <td><strong>{symbol.symbol}</strong></td>
             <td><span className={symbol.isActive ? "status-pill status-ready" : "status-pill"}>{symbol.isActive ? "Active" : "Inactive"}</span></td>
             <td className="numeric">{symbol.multiplier}</td><td className="numeric">{count(symbol.candleCount)}</td>
-            <td>{symbol.latestTimestamp === null ? "No candles yet" : `From ${dateOnly(storage?.firstTimestamp ?? null)}`}</td>
+            <td>{symbol.latestTimestamp === null ? "No candles yet" : `From ${dateOnly(symbol.firstTimestamp)}`}</td>
             <td>{dateTime(symbol.latestTimestamp)}</td>
           </tr>)}
         </tbody></table></div>}
