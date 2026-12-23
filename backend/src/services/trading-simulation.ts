@@ -145,7 +145,6 @@ function createTrade(candidate: Candidate, contracts: number, timestamp: number,
 
 function closeTrade(
   trade: SimulationTrade,
-  candle: KLine,
   timestamp: number,
   reason: "target" | "overdue" | "liquidation",
   closePrice: number
@@ -166,7 +165,7 @@ function closeTrade(
 function processOpenTrade(trade: SimulationTrade, candle: KLine, timestamp: number, settings: SimulationSettings): number | null {
   // Isolated 1x leverage: only short positions have a liquidation boundary in this model.
   if (trade.direction === "short" && candle.high >= trade.openPrice * 2) {
-    return closeTrade(trade, candle, timestamp, "liquidation", trade.openPrice * 2);
+    return closeTrade(trade, timestamp, "liquidation", trade.openPrice * 2);
   }
 
   const targetHit = trade.direction === "long"
@@ -204,7 +203,6 @@ export function runHistoricalSimulation(
   if (candlesByTime.size === 0) throw new Error("No DuckDB candles were found from January 1, 2026 onward.");
 
   const historyBySymbol = new Map<string, KLine[]>();
-  const multiplierBySymbol = new Map<string, number>();
   const openBySymbol = new Map<string, SimulationTrade>();
   const trades: SimulationTrade[] = [];
   const equityCurve: SimulationResult["equityCurve"] = [];
@@ -229,7 +227,6 @@ export function runHistoricalSimulation(
       history.push(row);
       if (history.length > settings.predictionCandles) history.splice(0, history.length - settings.predictionCandles);
       historyBySymbol.set(row.symbol, history);
-      multiplierBySymbol.set(row.symbol, row.multiplier);
     }
 
     // 1) Manage positions that were already open before this candle.
