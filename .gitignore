@@ -71,3 +71,6 @@ Thumbs.db
 
 # Saved KLine datasets
 backend/data/klines/
+# Persistent KuCoin market database
+backend/data/*.duckdb
+backend/data/*.duckdb.wal
