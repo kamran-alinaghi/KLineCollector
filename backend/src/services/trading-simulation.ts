@@ -171,12 +171,12 @@ function processOpenTrade(trade: SimulationTrade, candle: KLine, timestamp: numb
   const targetHit = trade.direction === "long"
     ? candle.high >= trade.targetPrice
     : candle.low <= trade.targetPrice;
-  if (targetHit) return closeTrade(trade, candle, timestamp, "target", trade.targetPrice);
+  if (targetHit) return closeTrade(trade, timestamp, "target", trade.targetPrice);
 
   const overdueAt = Date.parse(trade.openedAt) + settings.overdueCandles * CANDLE_INTERVAL_MS;
   if (timestamp >= overdueAt) {
     const adversePrice = trade.direction === "long" ? candle.low : candle.high;
-    return closeTrade(trade, candle, timestamp, "overdue", adversePrice);
+    return closeTrade(trade, timestamp, "overdue", adversePrice);
   }
   return null;
 }
