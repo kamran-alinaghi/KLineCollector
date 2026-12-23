@@ -28,8 +28,8 @@ export async function initializeDatabase(): Promise<void> {
         symbol VARCHAR PRIMARY KEY,
         multiplier DOUBLE NOT NULL,
         is_active BOOLEAN NOT NULL DEFAULT TRUE,
-        first_seen_at TIMESTAMP NOT NULL DEFAULT current_timestamp,
-        last_seen_at TIMESTAMP NOT NULL DEFAULT current_timestamp
+        first_seen_at TIMESTAMP NOT NULL DEFAULT now(),
+        last_seen_at TIMESTAMP NOT NULL DEFAULT now()
       );
       CREATE TABLE IF NOT EXISTS klines (
         symbol VARCHAR NOT NULL,
@@ -58,11 +58,11 @@ export async function saveActiveSymbols(symbols: FuturesSymbol[]): Promise<void>
   await conn.run("UPDATE symbols SET is_active = FALSE");
   const statement = await conn.prepare(`
     INSERT INTO symbols (symbol, multiplier, is_active, last_seen_at)
-    VALUES ($1, $2, TRUE, current_timestamp)
+    VALUES ($1, $2, TRUE, now())
     ON CONFLICT (symbol) DO UPDATE SET
       multiplier = excluded.multiplier,
       is_active = TRUE,
-      last_seen_at = current_timestamp
+      last_seen_at = now()
   `);
   for (const item of symbols) {
     statement.bind([item.symbol, item.multiplier]);
