@@ -1,8 +1,7 @@
 import { buildApp } from "./app.js";
 import { config } from "./config.js";
-import { closeDatabase } from "./services/kline-database.js";
+import { closeDatabase, initializeDatabase } from "./services/kline-database.js";
 import { stopKlineCollector } from "./services/kucoin-collector.js";
-import { initializeDatabase } from "./services/kline-database.js";
 
 const app = await buildApp();
 try {
