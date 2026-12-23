@@ -1,0 +1,173 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
+import { config } from "../config.js";
+import type { FuturesSymbol, KLine } from "../types.js";
+
+let connection: DuckDBConnection | null = null;
+let opening: Promise<void> | null = null;
+
+export interface StorageStatus {
+  symbolCount: number;
+  candleCount: number;
+  firstTimestamp: number | null;
+  latestTimestamp: number | null;
+}
+
+export async function initializeDatabase(): Promise<void> {
+  if (connection) return;
+  if (opening) return opening;
+  opening = (async () => {
+    await mkdir(path.dirname(config.databasePath), { recursive: true });
+    const instance = await DuckDBInstance.create(config.databasePath);
+    connection = await instance.connect();
+    await connection.run(`
+      CREATE TABLE IF NOT EXISTS symbols (
+        symbol VARCHAR PRIMARY KEY,
+        multiplier DOUBLE NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        first_seen_at TIMESTAMP NOT NULL DEFAULT current_timestamp,
+        last_seen_at TIMESTAMP NOT NULL DEFAULT current_timestamp
+      );
+      CREATE TABLE IF NOT EXISTS klines (
+        symbol VARCHAR NOT NULL,
+        timestamp BIGINT NOT NULL,
+        open DOUBLE NOT NULL,
+        high DOUBLE NOT NULL,
+        low DOUBLE NOT NULL,
+        close DOUBLE NOT NULL,
+        volume DOUBLE NOT NULL,
+        turnover DOUBLE,
+        PRIMARY KEY (symbol, timestamp)
+      );
+      CREATE INDEX IF NOT EXISTS idx_klines_timestamp ON klines(timestamp);
+    `);
+  })();
+  try { await opening; } finally { opening = null; }
+}
+
+function db(): DuckDBConnection {
+  if (!connection) throw new Error("The KLine database has not been initialized.");
+  return connection;
+}
+
+export async function saveActiveSymbols(symbols: FuturesSymbol[]): Promise<void> {
+  const conn = db();
+  await conn.run("UPDATE symbols SET is_active = FALSE");
+  const statement = await conn.prepare(`
+    INSERT INTO symbols (symbol, multiplier, is_active, last_seen_at)
+    VALUES ($1, $2, TRUE, current_timestamp)
+    ON CONFLICT (symbol) DO UPDATE SET
+      multiplier = excluded.multiplier,
+      is_active = TRUE,
+      last_seen_at = current_timestamp
+  `);
+  for (const item of symbols) {
+    statement.bind([item.symbol, item.multiplier]);
+    await statement.run();
+  }
+}
+
+export async function getLatestKlineTimestamp(symbol: string): Promise<number | null> {
+  const reader = await db().runAndReadAll(
+    "SELECT MAX(timestamp) AS latest_timestamp FROM klines WHERE symbol = $1",
+    [symbol]
+  );
+  const row = reader.getRowObjects()[0] as { latest_timestamp: bigint | number | null } | undefined;
+  if (!row || row.latest_timestamp === null) return null;
+  return Number(row.latest_timestamp);
+}
+
+export async function saveKlines(symbol: string, klines: KLine[]): Promise<number> {
+  if (klines.length === 0) return 0;
+  const statement = await db().prepare(`
+    INSERT INTO klines (symbol, timestamp, open, high, low, close, volume, turnover)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    ON CONFLICT (symbol, timestamp) DO UPDATE SET
+      open = excluded.open,
+      high = excluded.high,
+      low = excluded.low,
+      close = excluded.close,
+      volume = excluded.volume,
+      turnover = excluded.turnover
+  `);
+  await db().run("BEGIN TRANSACTION");
+  try {
+    for (const candle of klines) {
+      statement.bind([
+        symbol, BigInt(Math.trunc(candle.timestamp)), candle.open, candle.high,
+        candle.low, candle.close, candle.volume, candle.turnover
+      ]);
+      await statement.run();
+    }
+    await db().run("COMMIT");
+    return klines.length;
+  } catch (error) {
+    await db().run("ROLLBACK");
+    throw error;
+  }
+}
+
+export async function getStorageStatus(): Promise<StorageStatus> {
+  const reader = await db().runAndReadAll(`
+    SELECT
+      (SELECT COUNT(*) FROM symbols) AS symbol_count,
+      (SELECT COUNT(*) FROM klines) AS candle_count,
+      (SELECT MIN(timestamp) FROM klines) AS first_timestamp,
+      (SELECT MAX(timestamp) FROM klines) AS latest_timestamp
+  `);
+  const row = reader.getRowObjects()[0] as {
+    symbol_count: bigint | number; candle_count: bigint | number;
+    first_timestamp: bigint | number | null; latest_timestamp: bigint | number | null;
+  };
+  return {
+    symbolCount: Number(row.symbol_count),
+    candleCount: Number(row.candle_count),
+    firstTimestamp: row.first_timestamp === null ? null : Number(row.first_timestamp),
+    latestTimestamp: row.latest_timestamp === null ? null : Number(row.latest_timestamp)
+  };
+}
+
+export async function listStoredSymbols(): Promise<Array<FuturesSymbol & { isActive: boolean; candleCount: number; latestTimestamp: number | null }>> {
+  const reader = await db().runAndReadAll(`
+    SELECT s.symbol, s.multiplier, s.is_active,
+      COUNT(k.timestamp) AS candle_count, MAX(k.timestamp) AS latest_timestamp
+    FROM symbols s LEFT JOIN klines k ON k.symbol = s.symbol
+    GROUP BY s.symbol, s.multiplier, s.is_active
+    ORDER BY s.symbol
+  `);
+  return reader.getRowObjects().map((value) => {
+    const row = value as { symbol: string; multiplier: number; is_active: boolean; candle_count: bigint | number; latest_timestamp: bigint | number | null };
+    return {
+      symbol: row.symbol, multiplier: Number(row.multiplier), isActive: row.is_active,
+      candleCount: Number(row.candle_count),
+      latestTimestamp: row.latest_timestamp === null ? null : Number(row.latest_timestamp)
+    };
+  });
+}
+
+export async function readKlines(
+  symbol: string, fromTimestamp: number, toTimestamp: number, limit: number, offset: number
+): Promise<KLine[]> {
+  const reader = await db().runAndReadAll(`
+    SELECT timestamp, open, high, low, close, volume, turnover
+    FROM klines
+    WHERE symbol = $1 AND timestamp >= $2 AND timestamp <= $3
+    ORDER BY timestamp
+    LIMIT $4 OFFSET $5
+  `, [symbol, BigInt(Math.trunc(fromTimestamp)), BigInt(Math.trunc(toTimestamp)), limit, offset]);
+  return reader.getRowObjects().map((value) => {
+    const row = value as { timestamp: bigint | number; open: number; high: number; low: number; close: number; volume: number; turnover: number | null };
+    return {
+      timestamp: Number(row.timestamp), open: Number(row.open), high: Number(row.high),
+      low: Number(row.low), close: Number(row.close), volume: Number(row.volume),
+      turnover: row.turnover === null ? null : Number(row.turnover)
+    };
+  });
+}
+
+export async function closeDatabase(): Promise<void> {
+  if (!connection) return;
+  connection.closeSync();
+  connection = null;
+}
