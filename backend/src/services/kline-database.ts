@@ -171,4 +171,5 @@ export async function closeDatabase(): Promise<void> {
   if (!connection) return;
   connection.closeSync();
   connection = null;
+  instance = null;
 }
