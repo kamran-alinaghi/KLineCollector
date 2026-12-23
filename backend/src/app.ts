@@ -10,7 +10,7 @@ import {
 import type { CollectionRequest, ExchangeId, FuturesSymbol, Timeframe } from "./types.js";
 import { analyzeDatasetMovements } from "./services/movement-analysis.js";
 import { calculatePrediction, getPredictionSymbolRanges } from "./services/prediction.js";
-import { getCollectorStatus } from "./services/kucoin-collector.js";
+import { getCollectorStatus, startKlineCollector, stopKlineCollector } from "./services/kucoin-collector.js";
 import { getStorageStatus, listStoredSymbols, readKlines } from "./services/kline-database.js";
 
 const activeSymbolsByExchange = new Map<ExchangeId, FuturesSymbol[]>();
@@ -60,6 +60,24 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   app.get("/api/health", async () => ({ status: "ok", collector: getCollectorStatus() }));
+
+  app.post("/api/collector/start", async (_request, reply) => {
+    try {
+      await startKlineCollector();
+      return reply.code(202).send({ collector: getCollectorStatus() });
+    } catch (error) {
+      return sendError(reply, error, "Unable to start the KuCoin collector.", 503);
+    }
+  });
+
+  app.post("/api/collector/stop", async (_request, reply) => {
+    try {
+      await stopKlineCollector();
+      return { collector: getCollectorStatus() };
+    } catch (error) {
+      return sendError(reply, error, "Unable to stop the KuCoin collector.", 503);
+    }
+  });
 
   app.get("/api/storage/status", async (_request, reply) => {
     try {
