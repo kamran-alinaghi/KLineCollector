@@ -5,7 +5,7 @@ import { api, type CollectorStatus, type StorageStatus, type StoredSymbol } from
 const count = (value: number) => new Intl.NumberFormat().format(value);
 const dateTime = (value: number | string | null) => value === null
   ? "—"
-  : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC", timeZoneName: "short" }).format(typeof value === "number" ? new Date(value) : new Date(value));
+  : new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" }).format(new Date(value));
 const dateOnly = (value: number | null) => value === null ? "—" : new Date(value).toISOString().slice(0, 10);
 const EMPTY_STATUS: CollectorStatus = {
   running: false, phase: "stopped", activeSymbols: 0, currentSymbol: null,
