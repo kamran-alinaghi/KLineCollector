@@ -82,9 +82,15 @@ function validateSettings(settings: SimulationSettings): void {
   if (!Number.isInteger(settings.overdueCandles) || settings.overdueCandles < 1) {
     throw new Error("Overdue period must be a positive number of five-minute candles.");
   }
-  const positive = ["movementThresholdPercent", "expectedProfitPercent", "averageVolumeMinimum", "predictionThreshold", "volumeAllocationPercent", "startingBalance"] as const;
+  const positive = ["movementThresholdPercent", "expectedProfitPercent", "volumeAllocationPercent", "startingBalance"] as const;
   for (const key of positive) {
     if (!Number.isFinite(settings[key]) || settings[key] <= 0) throw new Error(`${key} must be greater than zero.`);
+  }
+  if (!Number.isFinite(settings.averageVolumeMinimum) || settings.averageVolumeMinimum < 0) {
+    throw new Error("Average volume minimum must be zero or greater.");
+  }
+  if (!Number.isFinite(settings.predictionThreshold) || settings.predictionThreshold < 0) {
+    throw new Error("Prediction threshold must be zero or greater.");
   }
   if (!Number.isInteger(settings.minimumMovements) || settings.minimumMovements < 0) {
     throw new Error("Minimum movements must be a non-negative integer.");
