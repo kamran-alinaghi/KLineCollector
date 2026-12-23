@@ -223,6 +223,15 @@ export function runHistoricalSimulation(
     const currentBySymbol = new Map(currentRows.map((row) => [row.symbol, row]));
     candlesProcessed += currentRows.length;
 
+    // Update each symbol's rolling window with this candle, including symbols with open positions.
+    for (const row of currentRows) {
+      const history = historyBySymbol.get(row.symbol) ?? [];
+      history.push(row);
+      if (history.length > settings.predictionCandles) history.splice(0, history.length - settings.predictionCandles);
+      historyBySymbol.set(row.symbol, history);
+      multiplierBySymbol.set(row.symbol, row.multiplier);
+    }
+
     // 1) Manage positions that were already open before this candle.
     for (const [symbol, trade] of openBySymbol) {
       const row = currentBySymbol.get(symbol);
@@ -239,11 +248,6 @@ export function runHistoricalSimulation(
     for (const row of currentRows) {
       if (openBySymbol.has(row.symbol)) continue;
       const history = historyBySymbol.get(row.symbol) ?? [];
-      history.push(row);
-      const maxWindow = settings.predictionCandles;
-      if (history.length > maxWindow) history.splice(0, history.length - maxWindow);
-      historyBySymbol.set(row.symbol, history);
-      multiplierBySymbol.set(row.symbol, row.multiplier);
       const candidate = findCandidate(row.symbol, history, row.multiplier, settings);
       if (candidate) candidates.push(candidate);
     }
@@ -270,12 +274,15 @@ export function runHistoricalSimulation(
       [...openBySymbol.values()].reduce((sum, trade) => sum + trade.investedAmount, 0) });
   }
 
+  const remainingCollateral = [...openBySymbol.values()].reduce((sum, trade) => sum + trade.investedAmount, 0);
+  const finalBalance = inventory + tempAccount + remainingCollateral;
+
   return {
     settings,
     startingBalance: settings.startingBalance,
-    finalBalance: inventory + tempAccount,
-    profitLoss: inventory + tempAccount - settings.startingBalance,
-    returnPercent: ((inventory + tempAccount - settings.startingBalance) / settings.startingBalance) * 100,
+    finalBalance,
+    profitLoss: finalBalance - settings.startingBalance,
+    returnPercent: ((finalBalance - settings.startingBalance) / settings.startingBalance) * 100,
     candlesProcessed,
     firstCandleAt: new Date(timestamps[0]).toISOString(),
     lastCandleAt: new Date(timestamps[timestamps.length - 1]).toISOString(),
