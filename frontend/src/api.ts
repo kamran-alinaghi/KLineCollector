@@ -35,7 +35,7 @@ export interface StorageStatus {
   storage: { symbolCount: number; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null };
 }
 export interface StoredSymbol {
-  symbol: string; multiplier: number; isActive: boolean; candleCount: number; latestTimestamp: number | null;
+  symbol: string; multiplier: number; isActive: boolean; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null;
 }
 
 export const api = {
