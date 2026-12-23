@@ -11,7 +11,8 @@ import type { CollectionRequest, ExchangeId, FuturesSymbol, Timeframe } from "./
 import { analyzeDatasetMovements } from "./services/movement-analysis.js";
 import { calculatePrediction, getPredictionSymbolRanges } from "./services/prediction.js";
 import { getCollectorStatus, startKlineCollector, stopKlineCollector } from "./services/kucoin-collector.js";
-import { getStorageStatus, listStoredSymbols, readKlines } from "./services/kline-database.js";
+import { getStorageStatus, listStoredSymbols, readKlines, readSimulationCandles } from "./services/kline-database.js";
+import { DEFAULT_SIMULATION_SETTINGS, runHistoricalSimulation, type SimulationSettings } from "./services/trading-simulation.js";
 
 const activeSymbolsByExchange = new Map<ExchangeId, FuturesSymbol[]>();
 const DEFAULT_EXCHANGE: ExchangeId = "kraken";
@@ -243,6 +244,17 @@ export async function buildApp(): Promise<FastifyInstance> {
       };
     } catch (error) {
       return sendError(reply, error, "Unable to calculate prediction.", 400);
+    }
+  });
+
+
+  app.post<{ Body: Partial<SimulationSettings> }>("/api/simulation/run", async (request, reply) => {
+    try {
+      const settings = { ...DEFAULT_SIMULATION_SETTINGS, ...(request.body ?? {}) };
+      const candles = await readSimulationCandles(Date.parse("2026-01-01T00:00:00.000Z"));
+      return runHistoricalSimulation(candles, settings);
+    } catch (error) {
+      return sendError(reply, error, "Unable to run the historical simulation.", 400);
     }
   });
 
