@@ -62,8 +62,10 @@ export interface SimulationResult {
   openedPositions: number; closedPositions: number; openPositions: number; trades: SimulationTrade[];
   equityCurve: Array<{ timestamp: string; balance: number }>;
 }
-\nexport const api = {
-  runSimulation: (settings: Partial<SimulationSettings>) => request<SimulationResult>("/api/simulation/run", { method: "POST", body: JSON.stringify(settings) }),\n  getStorageStatus: () => request<StorageStatus>("/api/storage/status"),
+
+export const api = {
+  runSimulation: (settings: Partial<SimulationSettings>) => request<SimulationResult>("/api/simulation/run", { method: "POST", body: JSON.stringify(settings) }),
+  getStorageStatus: () => request<StorageStatus>("/api/storage/status"),
   getStoredSymbols: () => request<{ symbols: StoredSymbol[] }>("/api/storage/symbols"),
   startPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/start", { method: "POST" }),
   stopPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/stop", { method: "POST" }),
