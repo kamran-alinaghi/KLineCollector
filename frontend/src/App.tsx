@@ -8,6 +8,7 @@ import { api, type FuturesSymbol } from "./api";
 import type { CollectionJob, DatasetSummary, ExchangeId, Timeframe } from "./types";
 import { EXCHANGES, TIMEFRAMES_BY_EXCHANGE } from "./types";
 import MovementAnalysis from "./MovementAnalysis";
+import DataCollection from "./DataCollection";
 
 type Notice = { kind: "success" | "error" | "info"; message: string };
 const utcDateTime = (date: Date) => date.toISOString().slice(0, 16);
@@ -23,6 +24,7 @@ const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, {
 const number = (value: number) => new Intl.NumberFormat().format(value);
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState<"workspace" | "data">("workspace");
   const [exchange, setExchange] = useState<ExchangeId>("kraken");
   const [symbols, setSymbols] = useState<FuturesSymbol[]>([]);
   const [symbolsLoading, setSymbolsLoading] = useState(false);
@@ -201,6 +203,12 @@ export default function App() {
         <div className="topbar-right"><span className="connection-dot" /> {EXCHANGES.find((item) => item.value === exchange)?.label} <span className="environment-tag">DATA WORKSPACE</span></div>
       </header>
 
+      <nav className="workspace-tabs" aria-label="Application sections">
+        <button className={activeTab === "workspace" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("workspace")}>Existing workspace</button>
+        <button className={activeTab === "data" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("data")}><Database size={15}/> Data collection</button>
+      </nav>
+
+      {activeTab === "workspace" ? <>
       <section className="page-heading">
         <div>
           <div className="eyebrow"><Activity size={14} /> MARKET DATA MANAGEMENT</div>
@@ -354,6 +362,7 @@ export default function App() {
       
 
       <footer className="footer"><span>KLineCollector</span><span>Market data only · No order execution in this phase</span></footer>
+      </> : <DataCollection />}
     </main>
   );
 }
