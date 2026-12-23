@@ -10,6 +10,7 @@ let opening: Promise<void> | null = null;
 
 export interface StorageStatus {
   symbolCount: number;
+  activeSymbolCount: number;
   candleCount: number;
   firstTimestamp: number | null;
   latestTimestamp: number | null;
@@ -113,35 +114,38 @@ export async function getStorageStatus(): Promise<StorageStatus> {
   const reader = await db().runAndReadAll(`
     SELECT
       (SELECT COUNT(*) FROM symbols) AS symbol_count,
+      (SELECT COUNT(*) FROM symbols WHERE is_active = TRUE) AS active_symbol_count,
       (SELECT COUNT(*) FROM klines) AS candle_count,
       (SELECT MIN(timestamp) FROM klines) AS first_timestamp,
       (SELECT MAX(timestamp) FROM klines) AS latest_timestamp
   `);
   const row = reader.getRowObjects()[0] as {
-    symbol_count: bigint | number; candle_count: bigint | number;
+    symbol_count: bigint | number; active_symbol_count: bigint | number; candle_count: bigint | number;
     first_timestamp: bigint | number | null; latest_timestamp: bigint | number | null;
   };
   return {
     symbolCount: Number(row.symbol_count),
+    activeSymbolCount: Number(row.active_symbol_count),
     candleCount: Number(row.candle_count),
     firstTimestamp: row.first_timestamp === null ? null : Number(row.first_timestamp),
     latestTimestamp: row.latest_timestamp === null ? null : Number(row.latest_timestamp)
   };
 }
 
-export async function listStoredSymbols(): Promise<Array<FuturesSymbol & { isActive: boolean; candleCount: number; latestTimestamp: number | null }>> {
+export async function listStoredSymbols(): Promise<Array<FuturesSymbol & { isActive: boolean; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null }>> {
   const reader = await db().runAndReadAll(`
     SELECT s.symbol, s.multiplier, s.is_active,
-      COUNT(k.timestamp) AS candle_count, MAX(k.timestamp) AS latest_timestamp
+      COUNT(k.timestamp) AS candle_count, MIN(k.timestamp) AS first_timestamp, MAX(k.timestamp) AS latest_timestamp
     FROM symbols s LEFT JOIN klines k ON k.symbol = s.symbol
     GROUP BY s.symbol, s.multiplier, s.is_active
     ORDER BY s.symbol
   `);
   return reader.getRowObjects().map((value) => {
-    const row = value as { symbol: string; multiplier: number; is_active: boolean; candle_count: bigint | number; latest_timestamp: bigint | number | null };
+    const row = value as { symbol: string; multiplier: number; is_active: boolean; candle_count: bigint | number; first_timestamp: bigint | number | null; latest_timestamp: bigint | number | null };
     return {
       symbol: row.symbol, multiplier: Number(row.multiplier), isActive: row.is_active,
       candleCount: Number(row.candle_count),
+      firstTimestamp: row.first_timestamp === null ? null : Number(row.first_timestamp),
       latestTimestamp: row.latest_timestamp === null ? null : Number(row.latest_timestamp)
     };
   });
