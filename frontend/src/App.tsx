@@ -9,6 +9,7 @@ import type { CollectionJob, DatasetSummary, ExchangeId, Timeframe } from "./typ
 import { EXCHANGES, TIMEFRAMES_BY_EXCHANGE } from "./types";
 import MovementAnalysis from "./MovementAnalysis";
 import DataCollection from "./DataCollection";
+import TradingSimulation from "./TradingSimulation";
 
 type Notice = { kind: "success" | "error" | "info"; message: string };
 const utcDateTime = (date: Date) => date.toISOString().slice(0, 16);
@@ -24,7 +25,7 @@ const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, {
 const number = (value: number) => new Intl.NumberFormat().format(value);
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"workspace" | "data">("workspace");
+  const [activeTab, setActiveTab] = useState<"workspace" | "data" | "simulation">("workspace");
   const [exchange, setExchange] = useState<ExchangeId>("kraken");
   const [symbols, setSymbols] = useState<FuturesSymbol[]>([]);
   const [symbolsLoading, setSymbolsLoading] = useState(false);
@@ -206,6 +207,7 @@ export default function App() {
       <nav className="workspace-tabs" aria-label="Application sections">
         <button className={activeTab === "workspace" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("workspace")}>Existing workspace</button>
         <button className={activeTab === "data" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("data")}><Database size={15}/> Data collection</button>
+        <button className={activeTab === "simulation" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("simulation")}><BarChart3 size={15}/> Trading simulation</button>
       </nav>
 
       {activeTab === "workspace" ? <>
@@ -362,7 +364,7 @@ export default function App() {
       
 
       <footer className="footer"><span>KLineCollector</span><span>Market data only · No order execution in this phase</span></footer>
-      </> : <DataCollection />}
+      </> : activeTab === "data" ? <DataCollection /> : <TradingSimulation />}
     </main>
   );
 }
