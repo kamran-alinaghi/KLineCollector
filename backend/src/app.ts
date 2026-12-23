@@ -251,8 +251,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post<{ Body: Partial<SimulationSettings> }>("/api/simulation/run", async (request, reply) => {
     try {
       const settings = { ...DEFAULT_SIMULATION_SETTINGS, ...(request.body ?? {}) };
-      const candles = await readSimulationCandles(Date.parse("2026-01-01T00:00:00.000Z"));
-      return runHistoricalSimulation(candles, settings);
+      const candles = streamSimulationCandles(Date.parse("2026-01-01T00:00:00.000Z"));
+      return await runHistoricalSimulation(candles, settings);
     } catch (error) {
       return sendError(reply, error, "Unable to run the historical simulation.", 400);
     }
