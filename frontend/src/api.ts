@@ -24,7 +24,25 @@ export interface SymbolResponse { symbols: FuturesSymbol[]; count: number; fetch
 export interface DatasetListResponse { datasets: DatasetSummary[]; }
 export interface ActiveDatasetResponse { dataset: DatasetSummary | null; }
 
+export interface CollectorStatus {
+  running: boolean; phase: "starting" | "backfill" | "waiting" | "error" | "stopped";
+  activeSymbols: number; currentSymbol: string | null; processedSymbols: number; totalSymbols: number;
+  lastCycleStartedAt: string | null; lastCycleCompletedAt: string | null; lastError: string | null;
+}
+export interface StorageStatus {
+  database: "duckdb"; timeframe: "5min"; collectionStartTime: string;
+  collector: CollectorStatus;
+  storage: { symbolCount: number; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null };
+}
+export interface StoredSymbol {
+  symbol: string; multiplier: number; isActive: boolean; candleCount: number; latestTimestamp: number | null;
+}
+
 export const api = {
+  getStorageStatus: () => request<StorageStatus>("/api/storage/status"),
+  getStoredSymbols: () => request<{ symbols: StoredSymbol[] }>("/api/storage/symbols"),
+  startPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/start", { method: "POST" }),
+  stopPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/stop", { method: "POST" }),
   getSymbols: (exchange: ExchangeId) => request<SymbolResponse>(`/api/symbols?exchange=${exchange}`),
   refreshSymbols: (exchange: ExchangeId) => request<SymbolResponse>("/api/symbols/refresh", { method: "POST", body: JSON.stringify({ exchange }) }),
   getDatasets: () => request<DatasetListResponse>("/api/datasets"),
