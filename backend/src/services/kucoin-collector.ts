@@ -64,7 +64,6 @@ async function collectSymbol(symbol: FuturesSymbol, endTimestamp: number): Promi
 async function runCycle(): Promise<void> {
   if (stopped || currentCycle) return;
   currentCycle = (async () => {
-    status.running = true;
     status.phase = "backfill";
     status.lastCycleStartedAt = new Date().toISOString();
     status.lastError = null;
@@ -96,7 +95,6 @@ async function runCycle(): Promise<void> {
       console.error("KuCoin collection cycle failed:", status.lastError);
     } finally {
       status.currentSymbol = null;
-      status.running = false;
       currentCycle = null;
       scheduleNextCycle();
     }
@@ -107,6 +105,7 @@ async function runCycle(): Promise<void> {
 export async function startKlineCollector(): Promise<void> {
   if (!stopped) return;
   stopped = false;
+  status.running = true;
   status.phase = "starting";
   await initializeDatabase();
   void runCycle();
@@ -117,6 +116,7 @@ export async function stopKlineCollector(): Promise<void> {
   if (timer) clearTimeout(timer);
   timer = null;
   if (currentCycle) await currentCycle;
+  status.running = false;
   status.running = false;
   status.phase = "stopped";
   status.currentSymbol = null;
