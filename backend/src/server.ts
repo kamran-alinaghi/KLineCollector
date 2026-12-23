@@ -1,11 +1,12 @@
 import { buildApp } from "./app.js";
 import { config } from "./config.js";
 import { closeDatabase } from "./services/kline-database.js";
-import { startKlineCollector, stopKlineCollector } from "./services/kucoin-collector.js";
+import { stopKlineCollector } from "./services/kucoin-collector.js";
+import { initializeDatabase } from "./services/kline-database.js";
 
 const app = await buildApp();
 try {
-  await startKlineCollector();
+  await initializeDatabase();
   await app.listen({ port: config.port, host: config.host });
 } catch (error) {
   app.log.error(error);
