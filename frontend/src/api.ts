@@ -38,8 +38,32 @@ export interface StoredSymbol {
   symbol: string; multiplier: number; isActive: boolean; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null;
 }
 
-export const api = {
-  getStorageStatus: () => request<StorageStatus>("/api/storage/status"),
+
+export interface SimulationSettings {
+  predictionCandles: number;
+  movementThresholdPercent: number;
+  expectedProfitPercent: number;
+  averageVolumeMinimum: number;
+  predictionThreshold: number;
+  minimumMovements: number;
+  volumeAllocationPercent: number;
+  overdueCandles: number;
+  startingBalance: number;
+}
+export interface SimulationTrade {
+  id: number; symbol: string; direction: "long" | "short"; contracts: number; multiplier: number;
+  openedAt: string; openPrice: number; targetPrice: number; closedAt: string | null; closePrice: number | null;
+  closeReason: "target" | "overdue" | "liquidation" | null; investedAmount: number;
+  profitLoss: number | null; returnedAmount: number | null; prediction: number; averageVolume: number; movements: number;
+}
+export interface SimulationResult {
+  settings: SimulationSettings; startingBalance: number; finalBalance: number; profitLoss: number;
+  returnPercent: number; candlesProcessed: number; firstCandleAt: string | null; lastCandleAt: string | null;
+  openedPositions: number; closedPositions: number; openPositions: number; trades: SimulationTrade[];
+  equityCurve: Array<{ timestamp: string; balance: number }>;
+}
+\nexport const api = {
+  runSimulation: (settings: Partial<SimulationSettings>) => request<SimulationResult>("/api/simulation/run", { method: "POST", body: JSON.stringify(settings) }),\n  getStorageStatus: () => request<StorageStatus>("/api/storage/status"),
   getStoredSymbols: () => request<{ symbols: StoredSymbol[] }>("/api/storage/symbols"),
   startPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/start", { method: "POST" }),
   stopPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/stop", { method: "POST" }),
