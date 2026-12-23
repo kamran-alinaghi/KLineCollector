@@ -4,6 +4,7 @@ import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { config } from "../config.js";
 import type { FuturesSymbol, KLine } from "../types.js";
 
+let instance: DuckDBInstance | null = null;
 let connection: DuckDBConnection | null = null;
 let opening: Promise<void> | null = null;
 
@@ -19,7 +20,7 @@ export async function initializeDatabase(): Promise<void> {
   if (opening) return opening;
   opening = (async () => {
     await mkdir(path.dirname(config.databasePath), { recursive: true });
-    const instance = await DuckDBInstance.create(config.databasePath);
+    instance = await DuckDBInstance.create(config.databasePath);
     connection = await instance.connect();
     await connection.run(`
       CREATE TABLE IF NOT EXISTS symbols (
