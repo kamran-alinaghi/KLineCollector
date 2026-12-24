@@ -64,11 +64,11 @@ export default function TradingSimulation() {
         <div className="simulation-settings-grid">
           <label className="field"><span>Prediction window (5-minute candles)</span>
             <input type="number" min="1" step="1" value={settings.predictionCandles} onChange={e => update("predictionCandles", Number(e.target.value))}/>
-            <small>{number(candlesToHours(settings.predictionCandles), 2)} hours</small>
+            <small>{number(candlesToHours(settings.predictionCandles), 2)} hours · uses all available candles in this duration</small>
           </label>
           <label className="field"><span>Overdue period (5-minute candles)</span>
             <input type="number" min="1" step="1" value={settings.overdueCandles} onChange={e => update("overdueCandles", Number(e.target.value))}/>
-            <small>{number(candlesToHours(settings.overdueCandles), 2)} hours</small>
+            <small>{number(candlesToHours(settings.overdueCandles), 2)} hours after opening, based on elapsed time</small>
           </label>
           <label className="field"><span>Movement threshold (%)</span>
             <input type="number" min="0.0001" step="any" value={settings.movementThresholdPercent} onChange={e => update("movementThresholdPercent", Number(e.target.value))}/>
