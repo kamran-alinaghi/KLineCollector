@@ -98,9 +98,12 @@ function validateSettings(settings: SimulationSettings): void {
   if (settings.volumeAllocationPercent > 100) throw new Error("Position sizing percentage cannot exceed 100%.");
 }
 
-function averageVolume(candles: KLine[]): number {
-  if (!candles.length) return 0;
-  return candles.reduce((total, candle) => total + candle.volume, 0) / candles.length;
+function averageVolume(candles: KLine[], timeframeCandles: number): number {
+  if (!candles.length || timeframeCandles <= 0) return 0;
+  // Normalize by the number of five-minute intervals in the configured
+  // timeframe, not by the number of rows found. Missing candles represent
+  // zero recorded volume for their interval.
+  return candles.reduce((total, candle) => total + candle.volume, 0) / timeframeCandles;
 }
 
 /** Preserves the existing prediction formula: sum(midpoint - final midpoint) / final midpoint. */
@@ -120,7 +123,7 @@ function findCandidate(
   // The window is a duration, not a required candle count. Missing database
   // intervals therefore produce fewer observations within the same timeframe.
   if (candles.length < 2) return null;
-  const volume = averageVolume(candles);
+  const volume = averageVolume(candles, settings.predictionCandles);
   if (volume <= settings.averageVolumeMinimum) return null;
 
   const movements = calculateMovementHistory(candles, settings.movementThresholdPercent).length;
