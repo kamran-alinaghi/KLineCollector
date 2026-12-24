@@ -117,7 +117,9 @@ function findCandidate(
   multiplier: number,
   settings: SimulationSettings
 ): Candidate | null {
-  if (candles.length !== settings.predictionCandles) return null;
+  // The window is a duration, not a required candle count. Missing database
+  // intervals therefore produce fewer observations within the same timeframe.
+  if (candles.length < 2) return null;
   const volume = averageVolume(candles);
   if (volume <= settings.averageVolumeMinimum) return null;
 
@@ -236,7 +238,13 @@ export async function runHistoricalSimulation(
     for (const row of currentRows) {
       const history = historyBySymbol.get(row.symbol) ?? [];
       history.push(row);
-      if (history.length > settings.predictionCandles) history.splice(0, history.length - settings.predictionCandles);
+      const predictionWindowStart = timestamp - settings.predictionCandles * CANDLE_INTERVAL_MS;
+      // Keep every available candle in the rolling duration, rather than the
+      // last N rows. The start boundary is exclusive so a complete window of
+      // N five-minute intervals contains N observations when data is complete.
+      while (history.length > 0 && history[0].timestamp <= predictionWindowStart) {
+        history.shift();
+      }
       historyBySymbol.set(row.symbol, history);
     }
 
