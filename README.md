@@ -133,7 +133,7 @@ The same analysis engine is used for either selected exchange. Analysis runs in 
 
 ## Historical trading simulation
 
-The **Trading simulation** tab runs a historical backtest from January 1, 2026 using only five-minute candles stored in DuckDB. It does not call KuCoin or any other exchange API.
+The **Trading simulation** tab runs a historical backtest over a user-selected start and end date using only five-minute candles stored in DuckDB. Date boundaries are interpreted as UTC dates and the end date is inclusive. It does not call KuCoin or any other exchange API. Candles immediately before the selected start date are loaded only to warm up each symbol's rolling prediction window; no positions are opened before the selected start date.
 
 Simulation settings include the rolling prediction/movement/volume window (entered in five-minute-candle equivalents), movement threshold, expected profit target, minimum average volume, absolute prediction threshold, minimum movement count, position sizing percentage, overdue period, and starting balance. The prediction setting is converted to an elapsed duration (for example, 96 means eight hours); the simulator uses every candle available for each symbol within that duration, so the number of observations can vary when candles are missing. The overdue setting is also an elapsed duration from the position's opening timestamp (for example, 192 means 16 hours), not a count of candles received.
 
