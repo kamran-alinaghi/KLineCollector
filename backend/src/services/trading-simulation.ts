@@ -219,7 +219,8 @@ async function* groupCandlesByTimestamp(
 
 export async function runHistoricalSimulation(
   rows: AsyncIterable<SimulationCandleRow> | Iterable<SimulationCandleRow>,
-  input: Partial<SimulationSettings> = {}
+  input: Partial<SimulationSettings> = {},
+  latestCandleAtBySymbol?: ReadonlyMap<string, number>
 ): Promise<SimulationResult> {
   const settings = { ...DEFAULT_SETTINGS, ...input };
   validateSettings(settings);
@@ -288,6 +289,10 @@ export async function runHistoricalSimulation(
     // 3) Open positions in candidate order. Closing proceeds remain in tempAccount until next candle.
     for (const candidate of candidates) {
       if (inventory <= 1) break;
+      // Do not open a position unless this symbol has data reaching its overdue threshold.
+      const latestSymbolCandle = latestCandleAtBySymbol?.get(candidate.symbol);
+      const overdueAt = timestamp + settings.overdueCandles * CANDLE_INTERVAL_MS;
+      if (latestCandleAtBySymbol && (latestSymbolCandle === undefined || latestSymbolCandle < overdueAt)) continue;
       const unitCost = candidate.multiplier * candidate.openingPrice;
       const desiredContracts = Math.floor(
         candidate.averageVolume * settings.volumeAllocationPercent / 100 / unitCost
