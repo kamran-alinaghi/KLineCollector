@@ -125,7 +125,7 @@ export default function TradingSimulation() {
               <thead><tr><th>Symbol</th><th className="numeric">Opening</th><th className="numeric">Reason</th><th className="numeric">P/L</th></tr></thead>
               <tbody>
                 {result.trades.map(trade => <tr key={trade.id}>
-                  <td><strong>{trade.symbol}</strong></td>
+                  <td title={`Average volume: ${number(trade.averageVolume, 4)}\nMovements: ${number(trade.movements, 0)}\nPrediction: ${number(trade.prediction, 8)}`}><strong>{trade.symbol}</strong></td>
                   <td className="numeric" title={`Opened: ${dateTime(trade.openedAt)}`}>
                     <span>{number(trade.contracts, 0)} × {number(trade.multiplier, 8)} × {number(trade.openPrice, 8)}</span>
                     <span className={trade.direction === "long" ? "simulation-direction long" : "simulation-direction short"} aria-label={trade.direction}>
