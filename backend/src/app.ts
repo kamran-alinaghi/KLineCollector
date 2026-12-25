@@ -11,7 +11,7 @@ import type { CollectionRequest, ExchangeId, FuturesSymbol, Timeframe } from "./
 import { analyzeDatasetMovements } from "./services/movement-analysis.js";
 import { calculatePrediction, getPredictionSymbolRanges } from "./services/prediction.js";
 import { getCollectorStatus, startKlineCollector, stopKlineCollector } from "./services/kucoin-collector.js";
-import { getStorageStatus, listStoredSymbols, readKlines, streamSimulationCandles } from "./services/kline-database.js";
+import { getStorageStatus, getSimulationSymbolLastTimestamps, listStoredSymbols, readKlines, streamSimulationCandles } from "./services/kline-database.js";
 import { DEFAULT_SIMULATION_SETTINGS, runHistoricalSimulation, type SimulationSettings } from "./services/trading-simulation.js";
 
 const activeSymbolsByExchange = new Map<ExchangeId, FuturesSymbol[]>();
@@ -258,7 +258,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       }
       const historyStart = simulationStart - settings.predictionCandles * 5 * 60_000;
       const candles = streamSimulationCandles(historyStart, simulationEnd);
-      return await runHistoricalSimulation(candles, settings);
+      const latestCandleAtBySymbol = await getSimulationSymbolLastTimestamps(simulationStart, simulationEnd);
+      return await runHistoricalSimulation(candles, settings, latestCandleAtBySymbol);
     } catch (error) {
       return sendError(reply, error, "Unable to run the historical simulation.", 400);
     }
