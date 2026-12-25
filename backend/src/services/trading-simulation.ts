@@ -3,8 +3,6 @@ import { calculateMovementHistory } from "./movement-analysis.js";
 import type { SimulationCandleRow } from "./kline-database.js";
 
 const CANDLE_INTERVAL_MS = 5 * 60_000;
-const SIMULATION_START = Date.parse("2026-01-01T00:00:00.000Z");
-
 export interface SimulationSettings {
   predictionCandles: number;
   movementThresholdPercent: number;
@@ -15,6 +13,8 @@ export interface SimulationSettings {
   volumeAllocationPercent: number;
   overdueCandles: number;
   startingBalance: number;
+  startTime: string;
+  endTime: string;
 }
 
 export interface SimulationTrade {
@@ -72,7 +72,9 @@ const DEFAULT_SETTINGS: SimulationSettings = {
   minimumMovements: 4,
   volumeAllocationPercent: 5,
   overdueCandles: 192,
-  startingBalance: 100
+  startingBalance: 100,
+  startTime: "2026-01-01",
+  endTime: new Date().toISOString().slice(0, 10)
 };
 
 function validateSettings(settings: SimulationSettings): void {
@@ -95,6 +97,13 @@ function validateSettings(settings: SimulationSettings): void {
   if (!Number.isInteger(settings.minimumMovements) || settings.minimumMovements < 0) {
     throw new Error("Minimum movements must be a non-negative integer.");
   }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(settings.startTime) || !Number.isFinite(Date.parse(settings.startTime))) {
+    throw new Error("Simulation start date must be a valid date.");
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(settings.endTime) || !Number.isFinite(Date.parse(settings.endTime))) {
+    throw new Error("Simulation end date must be a valid date.");
+  }
+  if (settings.startTime > settings.endTime) throw new Error("Simulation start date must not be after its end date.");
   if (settings.volumeAllocationPercent > 100) throw new Error("Position sizing percentage cannot exceed 100%.");
 }
 
@@ -214,6 +223,8 @@ export async function runHistoricalSimulation(
 ): Promise<SimulationResult> {
   const settings = { ...DEFAULT_SETTINGS, ...input };
   validateSettings(settings);
+  const simulationStart = Date.parse(`${settings.startTime}T00:00:00.000Z`);
+  const simulationEnd = Date.parse(`${settings.endTime}T23:59:59.999Z`);
 
   const historyBySymbol = new Map<string, KLine[]>();
   const openBySymbol = new Map<string, SimulationTrade>();
@@ -227,13 +238,8 @@ export async function runHistoricalSimulation(
   let lastTimestamp: number | null = null;
 
   for await (const [timestamp, currentRows] of groupCandlesByTimestamp(rows)) {
-    if (timestamp < SIMULATION_START) continue;
-    if (firstTimestamp === null) firstTimestamp = timestamp;
-    lastTimestamp = timestamp;
-    // Money released by earlier candles becomes available before processing this candle.
-    inventory += tempAccount;
-    tempAccount = 0;
-
+    if (timestamp > simulationEnd) break;
+    const isWithinSimulation = timestamp >= simulationStart;
     const currentBySymbol = new Map(currentRows.map((row) => [row.symbol, row]));
     candlesProcessed += currentRows.length;
 
@@ -250,6 +256,13 @@ export async function runHistoricalSimulation(
       }
       historyBySymbol.set(row.symbol, history);
     }
+
+    // Pre-start candles populate rolling history but cannot trigger trades.
+    if (!isWithinSimulation) continue;
+    if (firstTimestamp === null) firstTimestamp = timestamp;
+    lastTimestamp = timestamp;
+    inventory += tempAccount;
+    tempAccount = 0;
 
     // 1) Manage positions that were already open before this candle.
     for (const [symbol, trade] of openBySymbol) {
@@ -294,7 +307,7 @@ export async function runHistoricalSimulation(
   }
 
   if (firstTimestamp === null || lastTimestamp === null) {
-    throw new Error("No DuckDB candles were found from January 1, 2026 onward.");
+    throw new Error("No DuckDB candles were found in the selected simulation date range.");
   }
 
   const remainingCollateral = [...openBySymbol.values()].reduce((sum, trade) => sum + trade.investedAmount, 0);
