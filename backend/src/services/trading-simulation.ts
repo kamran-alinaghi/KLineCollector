@@ -241,7 +241,6 @@ export async function runHistoricalSimulation(
     if (timestamp > simulationEnd) break;
     const isWithinSimulation = timestamp >= simulationStart;
     const currentBySymbol = new Map(currentRows.map((row) => [row.symbol, row]));
-    candlesProcessed += currentRows.length;
 
     // Update each symbol's rolling window with this candle, including symbols with open positions.
     for (const row of currentRows) {
@@ -259,6 +258,7 @@ export async function runHistoricalSimulation(
 
     // Pre-start candles populate rolling history but cannot trigger trades.
     if (!isWithinSimulation) continue;
+    candlesProcessed += currentRows.length;
     if (firstTimestamp === null) firstTimestamp = timestamp;
     lastTimestamp = timestamp;
     inventory += tempAccount;
