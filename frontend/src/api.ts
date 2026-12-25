@@ -45,6 +45,7 @@ export interface SimulationSettings {
   expectedProfitPercent: number;
   averageVolumeMinimum: number;
   predictionThreshold: number;
+  predictionMaximum: number;
   minimumMovements: number;
   volumeAllocationPercent: number;
   overdueCandles: number;
