@@ -8,6 +8,7 @@ const DEFAULTS: SimulationSettings = {
   expectedProfitPercent: 1,
   averageVolumeMinimum: 2000,
   predictionThreshold: 1,
+  predictionMaximum: 100,
   minimumMovements: 4,
   volumeAllocationPercent: 5,
   overdueCandles: 192,
@@ -90,6 +91,9 @@ export default function TradingSimulation() {
           <label className="field"><span>Absolute prediction threshold</span>
             <input type="number" min="0" step="any" value={settings.predictionThreshold} onChange={e => update("predictionThreshold", Number(e.target.value))}/>
           </label>
+          <label className="field"><span>Maximum absolute prediction</span>
+            <input type="number" min={settings.predictionThreshold + Number.EPSILON} step="any" value={settings.predictionMaximum} onChange={e => update("predictionMaximum", Number(e.target.value))}/>
+          </label>
           <label className="field"><span>Minimum movements</span>
             <input type="number" min="0" step="1" value={settings.minimumMovements} onChange={e => update("minimumMovements", Number(e.target.value))}/>
           </label>
@@ -101,7 +105,7 @@ export default function TradingSimulation() {
           </label>
         </div>
         <div className="simulation-rule-note">
-          Candidate filters use strict comparisons: average volume, absolute prediction, and movement count must each be greater than their configured minimum. Candidates are sorted by movement count, descending. Fees and slippage are excluded.
+          Candidate filters require a complete prediction window, average volume and movement count above their minimums, and absolute prediction strictly above its minimum and at or below its maximum. Candidates are sorted by movement count, descending. Fees and slippage are excluded.
         </div>
         <button className="button button-dark simulation-run-button" onClick={() => void run()} disabled={running}>
           {running ? <span className="spin">◌</span> : <Play size={16}/>}
