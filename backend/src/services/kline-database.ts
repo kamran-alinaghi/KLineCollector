@@ -185,6 +185,27 @@ export interface SimulationCandleRow extends KLine {
 }
 
 /** Reads the simulation's complete historical input from DuckDB, never from an exchange API. */
+
+/** Returns each symbol's final available candle timestamp within the simulation range. */
+export async function getSimulationSymbolLastTimestamps(
+  fromTimestamp: number,
+  toTimestamp: number
+): Promise<Map<string, number>> {
+  const reader = await db().runAndReadAll(
+    `SELECT symbol, MAX(timestamp) AS latest_timestamp
+     FROM klines
+     WHERE timestamp >= $1 AND timestamp <= $2
+     GROUP BY symbol`,
+    [BigInt(Math.trunc(fromTimestamp)), BigInt(Math.trunc(toTimestamp))]
+  );
+  const latestBySymbol = new Map<string, number>();
+  for (const value of reader.getRowObjects()) {
+    const row = value as { symbol: string; latest_timestamp: bigint | number | null };
+    if (row.latest_timestamp !== null) latestBySymbol.set(row.symbol, Number(row.latest_timestamp));
+  }
+  return latestBySymbol;
+}
+
 export async function* streamSimulationCandles(
   fromTimestamp: number,
   toTimestamp = Number.MAX_SAFE_INTEGER,
