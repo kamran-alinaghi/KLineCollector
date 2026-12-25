@@ -251,7 +251,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post<{ Body: Partial<SimulationSettings> }>("/api/simulation/run", async (request, reply) => {
     try {
       const settings = { ...DEFAULT_SIMULATION_SETTINGS, ...(request.body ?? {}) };
-      const candles = streamSimulationCandles(Date.parse("2026-01-01T00:00:00.000Z"));
+      const simulationStart = Date.parse(`${settings.startTime}T00:00:00.000Z`);
+      const simulationEnd = Date.parse(`${settings.endTime}T23:59:59.999Z`);
+      if (!Number.isFinite(simulationStart) || !Number.isFinite(simulationEnd) || simulationStart > simulationEnd) {
+        throw new Error("Choose a valid simulation date range.");
+      }
+      const historyStart = simulationStart - settings.predictionCandles * 5 * 60_000;
+      const candles = streamSimulationCandles(historyStart, simulationEnd);
       return await runHistoricalSimulation(candles, settings);
     } catch (error) {
       return sendError(reply, error, "Unable to run the historical simulation.", 400);
