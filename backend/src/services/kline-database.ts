@@ -200,7 +200,7 @@ export async function* streamSimulationCandles(
       INNER JOIN symbols s ON s.symbol = k.symbol
       WHERE k.timestamp >= $1 AND k.timestamp <= $2
       ORDER BY k.timestamp ASC, k.symbol ASC
-      LIMIT $2
+      LIMIT $3
     ` : `
       SELECT k.symbol, s.multiplier, k.timestamp, k.open, k.high, k.low, k.close, k.volume, k.turnover
       FROM klines k
@@ -208,7 +208,7 @@ export async function* streamSimulationCandles(
       WHERE k.timestamp >= $1 AND k.timestamp <= $2
         AND (k.timestamp > $3 OR (k.timestamp = $3 AND k.symbol > $4))
       ORDER BY k.timestamp ASC, k.symbol ASC
-      LIMIT $4
+      LIMIT $5
     `;
     const params = lastTimestamp === null
       ? [BigInt(Math.trunc(fromTimestamp)), BigInt(Math.trunc(toTimestamp)), pageSize]
