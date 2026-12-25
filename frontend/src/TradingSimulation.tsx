@@ -11,7 +11,9 @@ const DEFAULTS: SimulationSettings = {
   minimumMovements: 4,
   volumeAllocationPercent: 5,
   overdueCandles: 192,
-  startingBalance: 100
+  startingBalance: 100,
+  startTime: "2026-01-01",
+  endTime: new Date().toISOString().slice(0, 10)
 };
 
 const money = (value: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(value);
@@ -59,9 +61,15 @@ export default function TradingSimulation() {
       <section className="panel simulation-settings-panel">
         <div className="panel-heading">
           <div className="section-icon purple"><Wallet size={18} /></div>
-          <div><h2>Simulation settings</h2><p>All time windows are measured in five-minute candles. The simulation starts January 1, 2026.</p></div>
+          <div><h2>Simulation settings</h2><p>Choose a date range from the historical five-minute candles stored in DuckDB.</p></div>
         </div>
         <div className="simulation-settings-grid">
+          <label className="field"><span>Simulation start date (UTC)</span>
+            <input type="date" value={settings.startTime} max={settings.endTime} onChange={e => update("startTime", e.target.value)}/>
+          </label>
+          <label className="field"><span>Simulation end date (UTC)</span>
+            <input type="date" value={settings.endTime} min={settings.startTime} max={new Date().toISOString().slice(0, 10)} onChange={e => update("endTime", e.target.value)}/>
+          </label>
           <label className="field"><span>Prediction window (5-minute candles)</span>
             <input type="number" min="1" step="1" value={settings.predictionCandles} onChange={e => update("predictionCandles", Number(e.target.value))}/>
             <small>{number(candlesToHours(settings.predictionCandles), 2)} hours · uses all available candles in this duration</small>
