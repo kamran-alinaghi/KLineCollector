@@ -122,21 +122,26 @@ export default function TradingSimulation() {
           <div className="panel-heading"><div className="section-icon green"><Activity size={18}/></div><div><h2>Position history</h2><p>Every opened position and its closing outcome, in chronological opening order.</p></div></div>
           <div className="simulation-table-wrap">
             <table className="simulation-table">
-              <thead><tr><th>Symbol</th><th>Direction</th><th className="numeric">Contracts</th><th className="numeric">Open price</th><th className="numeric">Target</th><th>Opened (UTC)</th><th className="numeric">Close price</th><th>Closed (UTC)</th><th>Reason</th><th className="numeric">P/L</th></tr></thead>
+              <thead><tr><th>Symbol</th><th className="numeric">Opening</th><th className="numeric">Reason</th><th className="numeric">P/L</th></tr></thead>
               <tbody>
                 {result.trades.map(trade => <tr key={trade.id}>
                   <td><strong>{trade.symbol}</strong></td>
-                  <td><span className={trade.direction === "long" ? "simulation-direction long" : "simulation-direction short"}>{trade.direction === "long" ? <ArrowUp size={12}/> : <ArrowDown size={12}/>} {trade.direction}</span></td>
-                  <td className="numeric">{number(trade.contracts, 0)}</td>
-                  <td className="numeric">{number(trade.openPrice, 8)}</td>
-                  <td className="numeric">{number(trade.targetPrice, 8)}</td>
-                  <td>{dateTime(trade.openedAt)}</td>
-                  <td className="numeric">{trade.closePrice === null ? "—" : number(trade.closePrice, 8)}</td>
-                  <td>{dateTime(trade.closedAt)}</td>
-                  <td>{trade.closeReason ?? "Open"}</td>
-                  <td className={trade.profitLoss === null ? "numeric" : trade.profitLoss >= 0 ? "numeric simulation-positive" : "numeric simulation-negative"}>{trade.profitLoss === null ? "—" : money(trade.profitLoss)}</td>
+                  <td className="numeric" title={`Opened: ${dateTime(trade.openedAt)}`}>
+                    <span>{number(trade.contracts, 0)} × {number(trade.multiplier, 8)} × {number(trade.openPrice, 8)}</span>
+                    <span className={trade.direction === "long" ? "simulation-direction long" : "simulation-direction short"} aria-label={trade.direction}>
+                      {trade.direction === "long" ? <ArrowUp size={15}/> : <ArrowDown size={15}/>}
+                    </span>
+                  </td>
+                  <td className={trade.closeReason === "target" ? "numeric simulation-positive" : trade.closeReason === "overdue" || trade.closeReason === "liquidation" ? "numeric simulation-negative" : "numeric"}
+                    title={trade.closeReason ?? "Position is still open"}>
+                    {trade.closePrice === null ? "—" : number(trade.closePrice, 8)}
+                  </td>
+                  <td className={trade.profitLoss === null ? "numeric" : trade.profitLoss >= 0 ? "numeric simulation-positive" : "numeric simulation-negative"}
+                    title={`Closed: ${dateTime(trade.closedAt)}`}>
+                    {trade.profitLoss === null ? "—" : money(trade.profitLoss)}
+                  </td>
                 </tr>)}
-                {result.trades.length === 0 && <tr><td colSpan={10} className="empty-copy">No positions met the configured filters.</td></tr>}
+                {result.trades.length === 0 && <tr><td colSpan={4} className="empty-copy">No positions met the configured filters.</td></tr>}
               </tbody>
             </table>
           </div>
