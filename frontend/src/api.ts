@@ -49,6 +49,8 @@ export interface SimulationSettings {
   volumeAllocationPercent: number;
   overdueCandles: number;
   startingBalance: number;
+  startTime: string;
+  endTime: string;
 }
 export interface SimulationTrade {
   id: number; symbol: string; direction: "long" | "short"; contracts: number; multiplier: number;
