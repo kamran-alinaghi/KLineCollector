@@ -9,6 +9,7 @@ export interface SimulationSettings {
   expectedProfitPercent: number;
   averageVolumeMinimum: number;
   predictionThreshold: number;
+  predictionMaximum: number;
   minimumMovements: number;
   volumeAllocationPercent: number;
   overdueCandles: number;
@@ -69,6 +70,7 @@ const DEFAULT_SETTINGS: SimulationSettings = {
   expectedProfitPercent: 1,
   averageVolumeMinimum: 2_000,
   predictionThreshold: 1,
+  predictionMaximum: 100,
   minimumMovements: 4,
   volumeAllocationPercent: 5,
   overdueCandles: 192,
@@ -92,7 +94,10 @@ function validateSettings(settings: SimulationSettings): void {
     throw new Error("Average volume minimum must be zero or greater.");
   }
   if (!Number.isFinite(settings.predictionThreshold) || settings.predictionThreshold < 0) {
-    throw new Error("Prediction threshold must be zero or greater.");
+    throw new Error("Minimum prediction must be zero or greater.");
+  }
+  if (!Number.isFinite(settings.predictionMaximum) || settings.predictionMaximum <= settings.predictionThreshold) {
+    throw new Error("Maximum prediction must be greater than minimum prediction.");
   }
   if (!Number.isInteger(settings.minimumMovements) || settings.minimumMovements < 0) {
     throw new Error("Minimum movements must be a non-negative integer.");
@@ -129,9 +134,9 @@ function findCandidate(
   multiplier: number,
   settings: SimulationSettings
 ): Candidate | null {
-  // The window is a duration, not a required candle count. Missing database
-  // intervals therefore produce fewer observations within the same timeframe.
-  if (candles.length < 2) return null;
+  // A candidate must have a complete prediction window. Missing database
+  // intervals cannot be treated as if the required candles existed.
+  if (candles.length < settings.predictionCandles) return null;
   const volume = averageVolume(candles, settings.predictionCandles);
   if (volume <= settings.averageVolumeMinimum) return null;
 
@@ -139,7 +144,8 @@ function findCandidate(
   if (movements <= settings.minimumMovements) return null;
 
   const prediction = calculateWindowPrediction(candles);
-  if (Math.abs(prediction) <= settings.predictionThreshold) return null;
+  const absolutePrediction = Math.abs(prediction);
+  if (absolutePrediction <= settings.predictionThreshold || absolutePrediction > settings.predictionMaximum) return null;
 
   const finalCandle = candles[candles.length - 1];
   const direction = prediction > 0 ? "long" : "short";
