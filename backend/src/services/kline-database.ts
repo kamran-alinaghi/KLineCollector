@@ -187,6 +187,7 @@ export interface SimulationCandleRow extends KLine {
 /** Reads the simulation's complete historical input from DuckDB, never from an exchange API. */
 export async function* streamSimulationCandles(
   fromTimestamp: number,
+  toTimestamp = Number.MAX_SAFE_INTEGER,
   pageSize = 20_000
 ): AsyncGenerator<SimulationCandleRow> {
   let lastTimestamp: number | null = null;
@@ -197,21 +198,21 @@ export async function* streamSimulationCandles(
       SELECT k.symbol, s.multiplier, k.timestamp, k.open, k.high, k.low, k.close, k.volume, k.turnover
       FROM klines k
       INNER JOIN symbols s ON s.symbol = k.symbol
-      WHERE k.timestamp >= $1
+      WHERE k.timestamp >= $1 AND k.timestamp <= $2
       ORDER BY k.timestamp ASC, k.symbol ASC
       LIMIT $2
     ` : `
       SELECT k.symbol, s.multiplier, k.timestamp, k.open, k.high, k.low, k.close, k.volume, k.turnover
       FROM klines k
       INNER JOIN symbols s ON s.symbol = k.symbol
-      WHERE k.timestamp >= $1
-        AND (k.timestamp > $2 OR (k.timestamp = $2 AND k.symbol > $3))
+      WHERE k.timestamp >= $1 AND k.timestamp <= $2
+        AND (k.timestamp > $3 OR (k.timestamp = $3 AND k.symbol > $4))
       ORDER BY k.timestamp ASC, k.symbol ASC
       LIMIT $4
     `;
     const params = lastTimestamp === null
-      ? [BigInt(Math.trunc(fromTimestamp)), pageSize]
-      : [BigInt(Math.trunc(fromTimestamp)), BigInt(lastTimestamp), lastSymbol!, pageSize];
+      ? [BigInt(Math.trunc(fromTimestamp)), BigInt(Math.trunc(toTimestamp)), pageSize]
+      : [BigInt(Math.trunc(fromTimestamp)), BigInt(Math.trunc(toTimestamp)), BigInt(lastTimestamp), lastSymbol!, pageSize];
     const reader = await db().runAndReadAll(query, params);
     const rows = reader.getRowObjects();
     if (rows.length === 0) return;
