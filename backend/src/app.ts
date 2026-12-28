@@ -39,12 +39,13 @@ function parseCollectionRequest(body: CollectBody): CollectionRequest {
     throw new Error("Start time and end time are required.");
   }
   const start = new Date(body.startTime);
-  const end = new Date(body.endTime);
-  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+  const requestedEnd = new Date(body.endTime);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(requestedEnd.getTime())) {
     throw new Error("Start time and end time must be valid ISO date values.");
   }
-  if (start.getTime() >= end.getTime()) throw new Error("Start time must be earlier than end time.");
-  if (end.getTime() > Date.now() + 60_000) throw new Error("End time cannot be in the future.");
+  const end = new Date(Math.min(requestedEnd.getTime(), config.collectionEndTimeExclusive - 1));
+  if (start.getTime() >= end.getTime()) throw new Error("Start time must be earlier than the allowed collection end time.");
+  if (requestedEnd.getTime() > Date.now() + 60_000 && requestedEnd.getTime() < config.collectionEndTimeExclusive) throw new Error("End time cannot be in the future.");
   return { exchange, timeframe: body.timeframe, startTime: start.toISOString(), endTime: end.toISOString() };
 }
 
