@@ -90,7 +90,11 @@ async function runCycle(): Promise<void> {
         status.processedSymbols += 1;
       }
       status.lastCycleCompletedAt = new Date().toISOString();
-      status.phase = stopped ? "stopped" : endTimestamp >= config.collectionEndTimeExclusive - CANDLE_INTERVAL_MS ? "waiting" : "waiting";
+      if (Date.now() >= config.collectionEndTimeExclusive) {
+        stopped = true;
+        status.running = false;
+      }
+      status.phase = stopped ? "stopped" : "waiting";
     } catch (error) {
       status.phase = "error";
       status.lastError = error instanceof Error ? error.message : String(error);
