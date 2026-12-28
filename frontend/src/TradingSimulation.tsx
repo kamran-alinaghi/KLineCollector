@@ -11,6 +11,7 @@ const DEFAULTS: SimulationSettings = {
   predictionMaximum: 100,
   minimumMovements: 4,
   volumeAllocationPercent: 5,
+  maximumInvestmentPerSymbol: 100,
   overdueCandles: 192,
   startingBalance: 100,
   startTime: "2026-01-01",
@@ -99,6 +100,9 @@ export default function TradingSimulation() {
           </label>
           <label className="field"><span>Average volume allocation (%)</span>
             <input type="number" min="0.01" max="100" step="any" value={settings.volumeAllocationPercent} onChange={e => update("volumeAllocationPercent", Number(e.target.value))}/>
+          </label>
+          <label className="field"><span>Maximum investment per symbol (USD)</span>
+            <input type="number" min="0.01" step="any" value={settings.maximumInvestmentPerSymbol} onChange={e => update("maximumInvestmentPerSymbol", Number(e.target.value))}/>
           </label>
           <label className="field"><span>Starting balance (USD)</span>
             <input type="number" min="0.01" step="any" value={settings.startingBalance} onChange={e => update("startingBalance", Number(e.target.value))}/>
