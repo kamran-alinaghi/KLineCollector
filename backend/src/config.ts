@@ -15,6 +15,7 @@ export const config = {
   kucoinKlineRequestDelayMs: integer(process.env.KUCOIN_KLINE_REQUEST_DELAY_MS, 50),
   databasePath: path.resolve(process.cwd(), process.env.DATABASE_PATH ?? "./data/kucoin-futures.duckdb"),
   collectionStartTime: Date.parse(process.env.COLLECTION_START_TIME ?? "2026-01-01T00:00:00.000Z"),
+  collectionEndTimeExclusive: Date.parse("2027-01-01T00:00:00.000Z"),
   collectionIntervalMs: 5 * 60_000,
   krakenBaseUrl: (process.env.KRAKEN_FUTURES_BASE_URL ?? "https://futures.kraken.com").replace(/\/$/, ""),
   krakenKlineRequestDelayMs: integer(process.env.KRAKEN_KLINE_REQUEST_DELAY_MS, 1_000),
