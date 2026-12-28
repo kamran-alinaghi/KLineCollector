@@ -48,6 +48,7 @@ export interface SimulationSettings {
   predictionMaximum: number;
   minimumMovements: number;
   volumeAllocationPercent: number;
+  maximumInvestmentPerSymbol: number;
   overdueCandles: number;
   startingBalance: number;
   startTime: string;
