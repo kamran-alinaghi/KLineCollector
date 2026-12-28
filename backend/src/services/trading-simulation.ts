@@ -12,6 +12,7 @@ export interface SimulationSettings {
   predictionMaximum: number;
   minimumMovements: number;
   volumeAllocationPercent: number;
+  maximumInvestmentPerSymbol: number;
   overdueCandles: number;
   startingBalance: number;
   startTime: string;
@@ -73,6 +74,7 @@ const DEFAULT_SETTINGS: SimulationSettings = {
   predictionMaximum: 100,
   minimumMovements: 4,
   volumeAllocationPercent: 5,
+  maximumInvestmentPerSymbol: 100,
   overdueCandles: 192,
   startingBalance: 100,
   startTime: "2026-01-01",
@@ -86,7 +88,7 @@ function validateSettings(settings: SimulationSettings): void {
   if (!Number.isInteger(settings.overdueCandles) || settings.overdueCandles < 1) {
     throw new Error("Overdue period must be a positive number of five-minute candles.");
   }
-  const positive = ["movementThresholdPercent", "expectedProfitPercent", "volumeAllocationPercent", "startingBalance"] as const;
+  const positive = ["movementThresholdPercent", "expectedProfitPercent", "volumeAllocationPercent", "maximumInvestmentPerSymbol", "startingBalance"] as const;
   for (const key of positive) {
     if (!Number.isFinite(settings[key]) || settings[key] <= 0) throw new Error(`${key} must be greater than zero.`);
   }
@@ -300,11 +302,11 @@ export async function runHistoricalSimulation(
       const overdueAt = timestamp + settings.overdueCandles * CANDLE_INTERVAL_MS;
       if (latestCandleAtBySymbol && (latestSymbolCandle === undefined || latestSymbolCandle < overdueAt)) continue;
       const unitCost = candidate.multiplier * candidate.openingPrice;
-      const desiredContracts = Math.floor(
-        candidate.averageVolume * settings.volumeAllocationPercent / 100 / unitCost
-      );
+      const volumeAllocationAmount = candidate.averageVolume * settings.volumeAllocationPercent / 100;
+      const desiredContracts = Math.floor(volumeAllocationAmount / unitCost);
+      const symbolCapContracts = Math.floor(settings.maximumInvestmentPerSymbol / unitCost);
       const affordableContracts = Math.floor(inventory / unitCost);
-      const contracts = Math.min(desiredContracts, affordableContracts);
+      const contracts = Math.min(desiredContracts, symbolCapContracts, affordableContracts);
       if (contracts < 1) continue;
       const trade = createTrade(candidate, contracts, timestamp, settings, nextTradeId++);
       if (trade.investedAmount > inventory + 1e-9) continue;
