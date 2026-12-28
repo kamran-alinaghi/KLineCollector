@@ -76,7 +76,7 @@ async function runCycle(): Promise<void> {
       await saveActiveSymbols(symbols);
       status.activeSymbols = symbols.length;
       status.totalSymbols = symbols.length;
-      const endTimestamp = lastClosedCandleStart();
+      const endTimestamp = Math.min(lastClosedCandleStart(), config.collectionEndTimeExclusive - CANDLE_INTERVAL_MS);
       for (const symbol of symbols) {
         if (stopped) break;
         status.currentSymbol = symbol.symbol;
@@ -90,7 +90,7 @@ async function runCycle(): Promise<void> {
         status.processedSymbols += 1;
       }
       status.lastCycleCompletedAt = new Date().toISOString();
-      status.phase = stopped ? "stopped" : "waiting";
+      status.phase = stopped ? "stopped" : endTimestamp >= config.collectionEndTimeExclusive - CANDLE_INTERVAL_MS ? "waiting" : "waiting";
     } catch (error) {
       status.phase = "error";
       status.lastError = error instanceof Error ? error.message : String(error);
