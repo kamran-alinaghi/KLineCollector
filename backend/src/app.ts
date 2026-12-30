@@ -11,7 +11,7 @@ import type { CollectionRequest, ExchangeId, FuturesSymbol, Timeframe } from "./
 import { analyzeDatasetMovements } from "./services/movement-analysis.js";
 import { calculatePrediction, getPredictionSymbolRanges } from "./services/prediction.js";
 import { getCollectorStatus, startKlineCollector, stopKlineCollector } from "./services/kucoin-collector.js";
-import { getStorageStatus, getSimulationSymbolLastTimestamps, listStoredSymbols, readKlines, streamSimulationCandles } from "./services/kline-database.js";
+import { getStorageStatus, getSimulationSymbolLastTimestamps, listStoredSymbols, readChartKlines, readChartWindow, readKlines, streamSimulationCandles } from "./services/kline-database.js";
 import { DEFAULT_SIMULATION_SETTINGS, runHistoricalSimulation, type SimulationSettings } from "./services/trading-simulation.js";
 
 const activeSymbolsByExchange = new Map<ExchangeId, FuturesSymbol[]>();
@@ -110,6 +110,31 @@ export async function buildApp(): Promise<FastifyInstance> {
       const klines = await readKlines(symbol.trim(), fromTimestamp, toTimestamp, pageSize, pageOffset);
       return { symbol: symbol.trim(), from: fromTimestamp, to: toTimestamp, limit: pageSize, offset: pageOffset, count: klines.length, klines };
     } catch (error) { return sendError(reply, error, "Unable to read stored KLines.", 503); }
+  });
+
+
+  app.get<{ Querystring: { symbol?: string; at?: string; before?: string; after?: string; limit?: string } }>("/api/chart/klines", async (request, reply) => {
+    const { symbol, at, before, after, limit } = request.query;
+    if (!symbol?.trim()) return reply.code(400).send({ error: "A symbol is required." });
+    const pageSize = limit === undefined ? 200 : Number(limit);
+    if (!Number.isInteger(pageSize) || pageSize < 20 || pageSize > 1000) {
+      return reply.code(400).send({ error: "Chart page size must be between 20 and 1000 candles." });
+    }
+    const cursorCount = Number(at !== undefined) + Number(before !== undefined) + Number(after !== undefined);
+    if (cursorCount !== 1) return reply.code(400).send({ error: "Provide exactly one of at, before, or after." });
+    try {
+      if (at !== undefined) {
+        const timestamp = Number(at);
+        if (!Number.isFinite(timestamp)) return reply.code(400).send({ error: "The selected timestamp is invalid." });
+        return { symbol: symbol.trim(), ...(await readChartWindow(symbol.trim(), timestamp, pageSize)) };
+      }
+      const direction = before !== undefined ? "before" : "after";
+      const timestamp = Number(before ?? after);
+      if (!Number.isFinite(timestamp)) return reply.code(400).send({ error: "The chart cursor is invalid." });
+      return { symbol: symbol.trim(), ...(await readChartKlines(symbol.trim(), timestamp, direction, pageSize)) };
+    } catch (error) {
+      return sendError(reply, error, "Unable to read chart candles.", 503);
+    }
   });
 
   app.get<{ Querystring: { exchange?: string } }>("/api/symbols", async (request, reply) => {
