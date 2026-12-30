@@ -75,15 +75,14 @@ export default function CandlestickChart() {
 
     const series = seriesRef.current;
     if (series) {
-      if (mode === "replace") {
+      if (mode === "replace" || mode === "before") {
+        // Lightweight Charts cannot insert new historical points with update().
+        // Prepending requires setData(); loadEdge restores the user's visible range.
         series.setData(candlesRef.current.map(toChartCandle));
       } else {
-        // Incremental updates avoid rebuilding the entire series on every page load.
-        // Lightweight Charts expects historical updates to be supplied newest-first.
-        const ordered = mode === "before" ? [...incoming].sort((a, b) => b.timestamp - a.timestamp) : [...incoming].sort((a, b) => a.timestamp - b.timestamp);
-        for (const candle of ordered) {
-          series.update(toChartCandle(candle), mode === "before");
-        }
+        // Newer candles are appended in ascending timestamp order.
+        const ordered = [...incoming].sort((a, b) => a.timestamp - b.timestamp);
+        for (const candle of ordered) series.update(toChartCandle(candle));
       }
     }
     setLoadedCount(candlesRef.current.length);
