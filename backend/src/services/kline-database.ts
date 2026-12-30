@@ -254,3 +254,56 @@ export async function* streamSimulationCandles(
     if (rows.length < pageSize) return;
   }
 }
+
+export interface ChartKlinePage {
+  klines: KLine[];
+  hasMore: boolean;
+}
+
+/** Reads one cursor-based page for chart navigation without scanning the full history. */
+export async function readChartKlines(
+  symbol: string,
+  cursor: number,
+  direction: "before" | "after",
+  limit: number
+): Promise<ChartKlinePage> {
+  const order = direction === "before" ? "DESC" : "ASC";
+  const comparison = direction === "before" ? "<" : ">";
+  const reader = await db().runAndReadAll(`
+    SELECT timestamp, open, high, low, close, volume, turnover
+    FROM klines
+    WHERE symbol = $1 AND timestamp ${comparison} $2
+    ORDER BY timestamp ${order}
+    LIMIT $3
+  `, [symbol, BigInt(Math.trunc(cursor)), limit + 1]);
+  const rows = reader.getRowObjects();
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
+  if (direction === "before") page.reverse();
+  return {
+    hasMore,
+    klines: page.map((value) => {
+      const row = value as { timestamp: bigint | number; open: number; high: number; low: number; close: number; volume: number; turnover: number | null };
+      return {
+        timestamp: Number(row.timestamp), open: Number(row.open), high: Number(row.high),
+        low: Number(row.low), close: Number(row.close), volume: Number(row.volume),
+        turnover: row.turnover === null ? null : Number(row.turnover)
+      };
+    })
+  };
+}
+
+/** Loads a bounded window around a selected timestamp, plus edge availability. */
+export async function readChartWindow(symbol: string, at: number, limit: number): Promise<{ klines: KLine[]; hasOlder: boolean; hasNewer: boolean }> {
+  const olderLimit = Math.floor(limit / 2);
+  const newerLimit = limit - olderLimit;
+  const [older, newer] = await Promise.all([
+    readChartKlines(symbol, at + 1, "before", olderLimit),
+    readChartKlines(symbol, at - 1, "after", newerLimit)
+  ]);
+  return {
+    klines: [...older.klines, ...newer.klines],
+    hasOlder: older.hasMore,
+    hasNewer: newer.hasMore
+  };
+}
