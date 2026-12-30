@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createChart, CandlestickSeries, ColorType, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import { createChart, CandlestickSeries, ColorType, type IChartApi, type ISeriesApi, type UTCTimestamp } from "lightweight-charts";
 import { api, type ChartKline } from "./api";
 
 const PAGE_SIZE = 200;
@@ -18,7 +18,7 @@ export default function CandlestickChart() {
   const [loadedCount, setLoadedCount] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<ReturnType<IChartApi["addSeries"]> | null>(null);
+  const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const candlesRef = useRef<ChartKline[]>([]);
   const loadingBeforeRef = useRef(false);
   const loadingAfterRef = useRef(false);
