@@ -13,6 +13,7 @@ const utcInput = (date: Date) => date.toISOString().slice(0, 16);
 export default function CandlestickChart() {
   const [symbols, setSymbols] = useState<string[]>([]);
   const [symbol, setSymbol] = useState("");
+  const [symbolInput, setSymbolInput] = useState("");
   const [selectedTime, setSelectedTime] = useState(() => utcInput(new Date()));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -36,6 +37,7 @@ export default function CandlestickChart() {
       const available = stored.filter((item) => item.candleCount > 0).map((item) => item.symbol);
       setSymbols(available);
       setSymbol((current) => current || available[0] || "");
+      setSymbolInput((current) => current || available[0] || "");
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Unable to load stored symbols.");
     });
@@ -129,6 +131,10 @@ export default function CandlestickChart() {
   useEffect(() => {
     if (symbol && selectedTime) void loadInitial(symbol, new Date(selectedTime + ":00Z").getTime());
   }, [symbol, loadInitial]);
+
+  useEffect(() => {
+    setSymbolInput(symbol);
+  }, [symbol]);
 
   const loadEdge = useCallback(async (direction: "before" | "after") => {
     if (!symbol || loadingBeforeRef.current || loadingAfterRef.current) return;
