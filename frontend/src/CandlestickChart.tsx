@@ -24,8 +24,8 @@ export default function CandlestickChart() {
   const loadingAfterRef = useRef(false);
   const oldestRef = useRef<number | null>(null);
   const newestRef = useRef<number | null>(null);
-  const hasOlderRef = useRef(true);
-  const hasNewerRef = useRef(true);
+  const hasOlderRef = useRef<boolean | undefined>(true);
+  const hasNewerRef = useRef<boolean | undefined>(true);
   const requestIdRef = useRef(0);
 
   useEffect(() => {
