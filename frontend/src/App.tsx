@@ -208,7 +208,8 @@ export default function App() {
       <nav className="workspace-tabs" aria-label="Application sections">
         <button className={activeTab === "workspace" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("workspace")}>Existing workspace</button>
         <button className={activeTab === "data" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("data")}><Database size={15}/> Data collection</button>
-        <button className={activeTab === "simulation" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("simulation")}><BarChart3 size={15}/> Trading simulation</button>\n        <button className={activeTab === "chart" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("chart")}><Activity size={15}/> Candlestick chart</button>
+        <button className={activeTab === "simulation" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("simulation")}><BarChart3 size={15}/> Trading simulation</button>
+        <button className={activeTab === "chart" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("chart")}><Activity size={15}/> Candlestick chart</button>
       </nav>
 
       {activeTab === "workspace" ? <>
