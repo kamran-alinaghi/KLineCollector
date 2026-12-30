@@ -52,7 +52,7 @@ export default function CandlestickChart() {
       grid: { vertLines: { color: "#edf1f6" }, horzLines: { color: "#edf1f6" } },
       rightPriceScale: { borderColor: "#dfe5ed" },
       timeScale: { borderColor: "#dfe5ed", timeVisible: true, secondsVisible: false, rightOffset: 4 },
-      crosshair: { vertLine: { color: "#8b9bb0" }, horzLine: { color: "#8b9bb0" } }
+      crosshair: { vertLine: { color: "#8b9bb0" }, horzLine: { color: "#8b9bb0", labelVisible: true } }
     });
     const series = chart.addSeries(CandlestickSeries, {
       upColor: "#16a36a", downColor: "#dc5b62", borderUpColor: "#16a36a",
