@@ -54,7 +54,14 @@ export default function CandlestickChart() {
     });
     const series = chart.addSeries(CandlestickSeries, {
       upColor: "#16a36a", downColor: "#dc5b62", borderUpColor: "#16a36a",
-      borderDownColor: "#dc5b62", wickUpColor: "#16a36a", wickDownColor: "#dc5b62"
+      borderDownColor: "#dc5b62", wickUpColor: "#16a36a", wickDownColor: "#dc5b62",
+      priceFormat: {
+        type: "custom",
+        minMove: 0.0000000001,
+        // Keep up to 8 significant digits so small contract prices remain readable
+        // without forcing large prices to display a long trail of decimal places.
+        formatter: (price: number) => Number(price.toPrecision(8)).toLocaleString("en-US")
+      }
     });
     chartRef.current = chart;
     seriesRef.current = series;
