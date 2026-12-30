@@ -9,7 +9,7 @@ import type { CollectionJob, DatasetSummary, ExchangeId, Timeframe } from "./typ
 import { EXCHANGES, TIMEFRAMES_BY_EXCHANGE } from "./types";
 import MovementAnalysis from "./MovementAnalysis";
 import DataCollection from "./DataCollection";
-import TradingSimulation from "./TradingSimulation";
+import TradingSimulation from "./TradingSimulation";\nimport CandlestickChart from "./CandlestickChart";
 
 type Notice = { kind: "success" | "error" | "info"; message: string };
 const utcDateTime = (date: Date) => date.toISOString().slice(0, 16);
@@ -25,7 +25,7 @@ const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, {
 const number = (value: number) => new Intl.NumberFormat().format(value);
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"workspace" | "data" | "simulation">("workspace");
+  const [activeTab, setActiveTab] = useState<"workspace" | "data" | "simulation" | "chart">("workspace");
   const [exchange, setExchange] = useState<ExchangeId>("kraken");
   const [symbols, setSymbols] = useState<FuturesSymbol[]>([]);
   const [symbolsLoading, setSymbolsLoading] = useState(false);
@@ -207,7 +207,7 @@ export default function App() {
       <nav className="workspace-tabs" aria-label="Application sections">
         <button className={activeTab === "workspace" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("workspace")}>Existing workspace</button>
         <button className={activeTab === "data" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("data")}><Database size={15}/> Data collection</button>
-        <button className={activeTab === "simulation" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("simulation")}><BarChart3 size={15}/> Trading simulation</button>
+        <button className={activeTab === "simulation" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("simulation")}><BarChart3 size={15}/> Trading simulation</button>\n        <button className={activeTab === "chart" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveTab("chart")}><Activity size={15}/> Candlestick chart</button>
       </nav>
 
       {activeTab === "workspace" ? <>
@@ -364,7 +364,7 @@ export default function App() {
       
 
       <footer className="footer"><span>KLineCollector</span><span>Market data only · No order execution in this phase</span></footer>
-      </> : activeTab === "data" ? <DataCollection /> : <TradingSimulation />}
+      </> : activeTab === "data" ? <DataCollection /> : activeTab === "simulation" ? <TradingSimulation /> : <CandlestickChart />}
     </main>
   );
 }
