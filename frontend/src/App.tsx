@@ -9,7 +9,8 @@ import type { CollectionJob, DatasetSummary, ExchangeId, Timeframe } from "./typ
 import { EXCHANGES, TIMEFRAMES_BY_EXCHANGE } from "./types";
 import MovementAnalysis from "./MovementAnalysis";
 import DataCollection from "./DataCollection";
-import TradingSimulation from "./TradingSimulation";\nimport CandlestickChart from "./CandlestickChart";
+import TradingSimulation from "./TradingSimulation";
+import CandlestickChart from "./CandlestickChart";
 
 type Notice = { kind: "success" | "error" | "info"; message: string };
 const utcDateTime = (date: Date) => date.toISOString().slice(0, 16);
