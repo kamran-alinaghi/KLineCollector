@@ -32,7 +32,7 @@ export interface CollectorStatus {
 export interface StorageStatus {
   database: "duckdb"; timeframe: "5min"; collectionStartTime: string;
   collector: CollectorStatus;
-  storage: { symbolCount: number; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null };
+  storage: { symbolCount: number; activeSymbolCount: number; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null };
 }
 export interface ChartKline { timestamp: number; open: number; high: number; low: number; close: number; volume: number; turnover: number | null; }
 export interface ChartKlineResponse { symbol: string; klines: ChartKline[]; hasMore?: boolean; hasOlder?: boolean; hasNewer?: boolean; }
