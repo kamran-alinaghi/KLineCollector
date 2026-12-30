@@ -14,6 +14,7 @@ export default function CandlestickChart() {
   const [symbols, setSymbols] = useState<string[]>([]);
   const [symbol, setSymbol] = useState("");
   const [symbolInput, setSymbolInput] = useState("");
+  const [cursorPrice, setCursorPrice] = useState<{ price: number; y: number } | null>(null);
   const [selectedTime, setSelectedTime] = useState(() => utcInput(new Date()));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -67,7 +68,23 @@ export default function CandlestickChart() {
     });
     chartRef.current = chart;
     seriesRef.current = series;
+
+    const onCrosshairMove = (param: Parameters<typeof chart.subscribeCrosshairMove>[0] extends (arg: infer T) => void ? T : never) => {
+      if (!param.point || param.point.y < 0 || param.point.y > (hostRef.current?.clientHeight ?? 0)) {
+        setCursorPrice(null);
+        return;
+      }
+      const price = series.coordinateToPrice(param.point.y);
+      if (price === null) {
+        setCursorPrice(null);
+        return;
+      }
+      setCursorPrice({ price, y: param.point.y });
+    };
+    chart.subscribeCrosshairMove(onCrosshairMove);
+
     return () => {
+      chart.unsubscribeCrosshairMove(onCrosshairMove);
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
@@ -198,14 +215,29 @@ export default function CandlestickChart() {
     </section>
     <section className="panel chart-panel">
       <div className="chart-controls">
-        <label className="field"><span>Symbol</span><select value={symbol} onChange={(event) => setSymbol(event.target.value)} disabled={!symbols.length}>
-          {symbols.length ? symbols.map((item) => <option key={item} value={item}>{item}</option>) : <option value="">No stored symbols</option>}
-        </select></label>
+        <label className="field"><span>Symbol</span><input
+          type="text"
+          list="chart-symbol-options"
+          value={symbolInput}
+          onChange={(event) => {
+            const value = event.target.value.toUpperCase();
+            setSymbolInput(value);
+            if (symbols.includes(value)) setSymbol(value);
+          }}
+          placeholder={symbols.length ? "Type or choose a symbol" : "No stored symbols"}
+          disabled={!symbols.length}
+          autoComplete="off"
+          aria-label="Search stored symbols"
+        /><datalist id="chart-symbol-options">
+          {symbols.map((item) => <option key={item} value={item} />)}
+        </datalist></label>
         <label className="field"><span>Date &amp; time (UTC)</span><input type="datetime-local" value={selectedTime} onChange={(event) => setSelectedTime(event.target.value)} /></label>
         <button className="button button-primary chart-load-button" onClick={reload} disabled={!symbol || loading}> {loading ? "Loading…" : "Go to time"} </button>
       </div>
       <div className="chart-meta"><span>{timeLabel}</span><span>{loadedCount.toLocaleString()} candles loaded</span></div>
-      <div ref={hostRef} className="candlestick-chart-host" />
+      <div ref={hostRef} className="candlestick-chart-host">
+        {cursorPrice && <div className="chart-cursor-price" style={{ top: `${Math.max(0, cursorPrice.y - 13)}px` }} aria-hidden="true">{Number(cursorPrice.price.toPrecision(8)).toLocaleString("en-US")}</div>}
+      </div>
       {error && <div className="chart-message" role="status">{error}</div>}
       <p className="helper-text">Drag horizontally to browse history. Use the mouse wheel or trackpad to zoom. More candles load automatically near either edge.</p>
     </section>
