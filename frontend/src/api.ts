@@ -34,7 +34,7 @@ export interface StorageStatus {
   collector: CollectorStatus;
   storage: { symbolCount: number; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null };
 }
-export interface StoredSymbol {
+export interface ChartKline { timestamp: number; open: number; high: number; low: number; close: number; volume: number; turnover: number | null; }\nexport interface ChartKlineResponse { symbol: string; klines: ChartKline[]; hasMore?: boolean; hasOlder?: boolean; hasNewer?: boolean; }\nexport interface StoredSymbol {
   symbol: string; multiplier: number; isActive: boolean; candleCount: number; firstTimestamp: number | null; latestTimestamp: number | null;
 }
 
@@ -70,7 +70,7 @@ export interface SimulationResult {
 export const api = {
   runSimulation: (settings: Partial<SimulationSettings>) => request<SimulationResult>("/api/simulation/run", { method: "POST", body: JSON.stringify(settings) }),
   getStorageStatus: () => request<StorageStatus>("/api/storage/status"),
-  getStoredSymbols: () => request<{ symbols: StoredSymbol[] }>("/api/storage/symbols"),
+  getStoredSymbols: () => request<{ symbols: StoredSymbol[] }>("/api/storage/symbols"),\n  getChartCandles: (symbol: string, cursor: { at?: number; before?: number; after?: number; limit?: number }) => {\n    const params = new URLSearchParams({ symbol, limit: String(cursor.limit ?? 200) });\n    if (cursor.at !== undefined) params.set("at", String(cursor.at));\n    if (cursor.before !== undefined) params.set("before", String(cursor.before));\n    if (cursor.after !== undefined) params.set("after", String(cursor.after));\n    return request<ChartKlineResponse>(`/api/chart/klines?${params.toString()}`);\n  },
   startPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/start", { method: "POST" }),
   stopPersistentCollector: () => request<{ collector: CollectorStatus }>("/api/collector/stop", { method: "POST" }),
   getSymbols: (exchange: ExchangeId) => request<SymbolResponse>(`/api/symbols?exchange=${exchange}`),
