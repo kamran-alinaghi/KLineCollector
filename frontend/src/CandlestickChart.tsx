@@ -67,12 +67,25 @@ export default function CandlestickChart() {
     };
   }, []);
 
-  const mergeCandles = useCallback((incoming: ChartKline[]) => {
+  const mergeCandles = useCallback((incoming: ChartKline[], mode: "replace" | "before" | "after" = "replace") => {
     const merged = new Map<number, ChartKline>();
     for (const candle of candlesRef.current) merged.set(candle.timestamp, candle);
     for (const candle of incoming) merged.set(candle.timestamp, candle);
     candlesRef.current = [...merged.values()].sort((a, b) => a.timestamp - b.timestamp);
-    seriesRef.current?.setData(candlesRef.current.map(toChartCandle));
+
+    const series = seriesRef.current;
+    if (series) {
+      if (mode === "replace") {
+        series.setData(candlesRef.current.map(toChartCandle));
+      } else {
+        // Incremental updates avoid rebuilding the entire series on every page load.
+        // Lightweight Charts expects historical updates to be supplied newest-first.
+        const ordered = mode === "before" ? [...incoming].sort((a, b) => b.timestamp - a.timestamp) : [...incoming].sort((a, b) => a.timestamp - b.timestamp);
+        for (const candle of ordered) {
+          series.update(toChartCandle(candle), mode === "before");
+        }
+      }
+    }
     setLoadedCount(candlesRef.current.length);
     oldestRef.current = candlesRef.current[0]?.timestamp ?? null;
     newestRef.current = candlesRef.current.at(-1)?.timestamp ?? null;
@@ -119,7 +132,7 @@ export default function CandlestickChart() {
         limit: PAGE_SIZE
       });
       if (requestId !== requestIdRef.current) return;
-      mergeCandles(result.klines);
+      mergeCandles(result.klines, direction);
       if (direction === "before" && previousRange) {
         const added = candlesRef.current.length - previousCount;
         if (added > 0) chartRef.current?.timeScale().setVisibleLogicalRange({
