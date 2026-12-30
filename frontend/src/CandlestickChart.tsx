@@ -3,6 +3,7 @@ import { createChart, CandlestickSeries, ColorType, type IChartApi, type ISeries
 import { api, type ChartKline } from "./api";
 
 const PAGE_SIZE = 200;
+const INITIAL_VISIBLE_CANDLES = 100;
 const toChartCandle = (candle: ChartKline) => ({
   time: Math.floor(candle.timestamp / 1000) as UTCTimestamp,
   open: candle.open, high: candle.high, low: candle.low, close: candle.close
@@ -57,10 +58,7 @@ export default function CandlestickChart() {
     });
     chartRef.current = chart;
     seriesRef.current = series;
-    const observer = new ResizeObserver(() => chart.timeScale().fitContent());
-    observer.observe(hostRef.current);
     return () => {
-      observer.disconnect();
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
@@ -96,6 +94,7 @@ export default function CandlestickChart() {
     candlesRef.current = []; setLoadedCount(0);
     oldestRef.current = null; newestRef.current = null;
     hasOlderRef.current = true; hasNewerRef.current = true;
+    loadingBeforeRef.current = false; loadingAfterRef.current = false;
     seriesRef.current?.setData([]);
     try {
       const result = await api.getChartCandles(nextSymbol, { at, limit: PAGE_SIZE });
@@ -103,8 +102,16 @@ export default function CandlestickChart() {
       mergeCandles(result.klines);
       hasOlderRef.current = result.hasOlder;
       hasNewerRef.current = result.hasNewer;
-      if (result.klines.length) chartRef.current?.timeScale().fitContent();
-      else setError("No stored candles were found around the selected time.");
+      if (result.klines.length) {
+        // Keep a buffer on both sides so fitContent doesn't immediately trigger
+        // simultaneous older/newer page loads after a time jump.
+        const visibleCount = Math.min(INITIAL_VISIBLE_CANDLES, result.klines.length);
+        const first = Math.max(0, Math.floor((result.klines.length - visibleCount) / 2));
+        chartRef.current?.timeScale().setVisibleLogicalRange({
+          from: first,
+          to: first + visibleCount - 1
+        });
+      } else setError("No stored candles were found around the selected time.");
     } catch (reason) {
       if (requestId === requestIdRef.current) setError(reason instanceof Error ? reason.message : "Unable to load chart data.");
     } finally {
@@ -142,7 +149,7 @@ export default function CandlestickChart() {
       if (direction === "before") hasOlderRef.current = result.hasMore;
       else hasNewerRef.current = result.hasMore;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load more candles.");
+      if (requestId === requestIdRef.current) setError(reason instanceof Error ? reason.message : "Unable to load more candles.");
     } finally {
       if (direction === "before") loadingBeforeRef.current = false;
       else loadingAfterRef.current = false;
