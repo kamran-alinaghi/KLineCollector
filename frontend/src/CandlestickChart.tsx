@@ -139,12 +139,17 @@ export default function CandlestickChart() {
       });
       if (requestId !== requestIdRef.current) return;
       mergeCandles(result.klines, direction);
-      if (direction === "before" && previousRange) {
+      if (previousRange) {
         const added = candlesRef.current.length - previousCount;
-        if (added > 0) chartRef.current?.timeScale().setVisibleLogicalRange({
-          from: previousRange.from + added,
-          to: previousRange.to + added
-        });
+        if (added > 0) {
+          // Appending newer candles can move the visible window when the user
+          // is browsing near the right edge. Keep the same logical window.
+          const shift = direction === "before" ? added : 0;
+          chartRef.current?.timeScale().setVisibleLogicalRange({
+            from: previousRange.from + shift,
+            to: previousRange.to + shift
+          });
+        }
       }
       if (direction === "before") hasOlderRef.current = result.hasMore;
       else hasNewerRef.current = result.hasMore;
