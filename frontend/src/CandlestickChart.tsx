@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createChart, CandlestickSeries, ColorType, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import { api, type ChartKline } from "./api";
+
+const PAGE_SIZE = 200;
+const toChartCandle = (candle: ChartKline) => ({
+  time: Math.floor(candle.timestamp / 1000) as UTCTimestamp,
+  open: candle.open, high: candle.high, low: candle.low, close: candle.close
+});
+const utcInput = (date: Date) => date.toISOString().slice(0, 16);
+
+export default function CandlestickChart() {
+  const [symbols, setSymbols] = useState<string[]>([]);
+  const [symbol, setSymbol] = useState("");
+  const [selectedTime, setSelectedTime] = useState(() => utcInput(new Date()));
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [loadedCount, setLoadedCount] = useState(0);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ReturnType<IChartApi["addSeries"]> | null>(null);
+  const candlesRef = useRef<ChartKline[]>([]);
+  const loadingBeforeRef = useRef(false);
+  const loadingAfterRef = useRef(false);
+  const oldestRef = useRef<number | null>(null);
+  const newestRef = useRef<number | null>(null);
+  const hasOlderRef = useRef(true);
+  const hasNewerRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    void api.getStoredSymbols().then(({ symbols: stored }) => {
+      if (!active) return;
+      const available = stored.filter((item) => item.candleCount > 0).map((item) => item.symbol);
+      setSymbols(available);
+      setSymbol((current) => current || available[0] || "");
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Unable to load stored symbols.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!hostRef.current) return;
+    const chart = createChart(hostRef.current, {
+      autoSize: true,
+      layout: { background: { type: ColorType.Solid, color: "#ffffff" }, textColor: "#52647d", fontFamily: "DM Sans, sans-serif" },
+      grid: { vertLines: { color: "#edf1f6" }, horzLines: { color: "#edf1f6" } },
+      rightPriceScale: { borderColor: "#dfe5ed" },
+      timeScale: { borderColor: "#dfe5ed", timeVisible: true, secondsVisible: false, rightOffset: 4 },
+      crosshair: { vertLine: { color: "#8b9bb0" }, horzLine: { color: "#8b9bb0" } }
+    });
+    const series = chart.addSeries(CandlestickSeries, {
+      upColor: "#16a36a", downColor: "#dc5b62", borderUpColor: "#16a36a",
+      borderDownColor: "#dc5b62", wickUpColor: "#16a36a", wickDownColor: "#dc5b62"
+    });
+    chartRef.current = chart;
+    seriesRef.current = series;
+    const observer = new ResizeObserver(() => chart.timeScale().fitContent());
+    observer.observe(hostRef.current);
+    return () => {
+      observer.disconnect();
+      chart.remove();
+      chartRef.current = null;
+      seriesRef.current = null;
+    };
+  }, []);
+
+  const mergeCandles = useCallback((incoming: ChartKline[]) => {
+    const merged = new Map<number, ChartKline>();
+    for (const candle of candlesRef.current) merged.set(candle.timestamp, candle);
+    for (const candle of incoming) merged.set(candle.timestamp, candle);
+    candlesRef.current = [...merged.values()].sort((a, b) => a.timestamp - b.timestamp);
+    seriesRef.current?.setData(candlesRef.current.map(toChartCandle));
+    setLoadedCount(candlesRef.current.length);
+    oldestRef.current = candlesRef.current[0]?.timestamp ?? null;
+    newestRef.current = candlesRef.current.at(-1)?.timestamp ?? null;
+  }, []);
+
+  const loadInitial = useCallback(async (nextSymbol: string, at: number) => {
+    const requestId = ++requestIdRef.current;
+    setLoading(true); setError("");
+    candlesRef.current = []; setLoadedCount(0);
+    oldestRef.current = null; newestRef.current = null;
+    hasOlderRef.current = true; hasNewerRef.current = true;
+    seriesRef.current?.setData([]);
+    try {
+      const result = await api.getChartCandles(nextSymbol, { at, limit: PAGE_SIZE });
+      if (requestId !== requestIdRef.current) return;
+      mergeCandles(result.klines);
+      hasOlderRef.current = result.hasOlder;
+      hasNewerRef.current = result.hasNewer;
+      if (result.klines.length) chartRef.current?.timeScale().fitContent();
+      else setError("No stored candles were found around the selected time.");
+    } catch (reason) {
+      if (requestId === requestIdRef.current) setError(reason instanceof Error ? reason.message : "Unable to load chart data.");
+    } finally {
+      if (requestId === requestIdRef.current) setLoading(false);
+    }
+  }, [mergeCandles]);
+
+  useEffect(() => {
+    if (symbol && selectedTime) void loadInitial(symbol, new Date(selectedTime + ":00Z").getTime());
+  }, [symbol, loadInitial]);
+
+  const loadEdge = useCallback(async (direction: "before" | "after") => {
+    if (!symbol || loadingBeforeRef.current || loadingAfterRef.current) return;
+    if (direction === "before" && (!hasOlderRef.current || oldestRef.current === null)) return;
+    if (direction === "after" && (!hasNewerRef.current || newestRef.current === null)) return;
+    if (direction === "before") loadingBeforeRef.current = true;
+    else loadingAfterRef.current = true;
+    try {
+      const result = await api.getChartCandles(symbol, {
+        [direction]: direction === "before" ? oldestRef.current! : newestRef.current!,
+        limit: PAGE_SIZE
+      });
+      mergeCandles(result.klines);
+      if (direction === "before") hasOlderRef.current = result.hasMore;
+      else hasNewerRef.current = result.hasMore;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load more candles.");
+    } finally {
+      if (direction === "before") loadingBeforeRef.current = false;
+      else loadingAfterRef.current = false;
+    }
+  }, [mergeCandles, symbol]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const onRange = (range: { from: number; to: number } | null) => {
+      if (!range || candlesRef.current.length === 0) return;
+      if (range.from < 30) void loadEdge("before");
+      if (range.to > candlesRef.current.length - 30) void loadEdge("after");
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
+    return () => chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
+  }, [loadEdge]);
+
+  const reload = () => {
+    if (symbol && selectedTime) void loadInitial(symbol, new Date(selectedTime + ":00Z").getTime());
+  };
+  const timeLabel = useMemo(() => "UTC · 5-minute candles", []);
+
+  return <section className="chart-page">
+    <section className="page-heading">
+      <div><div className="eyebrow">HISTORICAL MARKET DATA</div><h1>Candlestick chart</h1><p>Explore stored five-minute candles directly from DuckDB.</p></div>
+      <span className="phase-chip"><span /> Historical data</span>
+    </section>
+    <section className="panel chart-panel">
+      <div className="chart-controls">
+        <label className="field"><span>Symbol</span><select value={symbol} onChange={(event) => setSymbol(event.target.value)} disabled={!symbols.length}>
+          {symbols.length ? symbols.map((item) => <option key={item} value={item}>{item}</option>) : <option value="">No stored symbols</option>}
+        </select></label>
+        <label className="field"><span>Date &amp; time (UTC)</span><input type="datetime-local" value={selectedTime} onChange={(event) => setSelectedTime(event.target.value)} /></label>
+        <button className="button button-primary chart-load-button" onClick={reload} disabled={!symbol || loading}> {loading ? "Loading…" : "Go to time"} </button>
+      </div>
+      <div className="chart-meta"><span>{timeLabel}</span><span>{loadedCount.toLocaleString()} candles loaded</span></div>
+      <div ref={hostRef} className="candlestick-chart-host" />
+      {error && <div className="chart-message" role="status">{error}</div>}
+      <p className="helper-text">Drag horizontally to browse history. Use the mouse wheel or trackpad to zoom. More candles load automatically near either edge.</p>
+    </section>
+  </section>;
+}
