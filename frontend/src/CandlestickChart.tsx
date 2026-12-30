@@ -110,12 +110,23 @@ export default function CandlestickChart() {
     if (direction === "after" && (!hasNewerRef.current || newestRef.current === null)) return;
     if (direction === "before") loadingBeforeRef.current = true;
     else loadingAfterRef.current = true;
+    const requestId = requestIdRef.current;
+    const previousRange = chartRef.current?.timeScale().getVisibleLogicalRange();
+    const previousCount = candlesRef.current.length;
     try {
       const result = await api.getChartCandles(symbol, {
         [direction]: direction === "before" ? oldestRef.current! : newestRef.current!,
         limit: PAGE_SIZE
       });
+      if (requestId !== requestIdRef.current) return;
       mergeCandles(result.klines);
+      if (direction === "before" && previousRange) {
+        const added = candlesRef.current.length - previousCount;
+        if (added > 0) chartRef.current?.timeScale().setVisibleLogicalRange({
+          from: previousRange.from + added,
+          to: previousRange.to + added
+        });
+      }
       if (direction === "before") hasOlderRef.current = result.hasMore;
       else hasNewerRef.current = result.hasMore;
     } catch (reason) {
